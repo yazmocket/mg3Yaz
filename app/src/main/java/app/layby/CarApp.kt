@@ -57,6 +57,7 @@ class CarHubSession : Session() {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
                 speed.stop()
+                FixedSpot.stop()
                 CarController.stopSpeedWatch()
                 CarController.leaveApp = null
                 CarController.openKeyboard = null
@@ -65,6 +66,7 @@ class CarHubSession : Session() {
         })
         CarController.startSpeedWatch()
         speed.start()
+        FixedSpot.start(carContext)
         return MenuScreen(carContext)
     }
 }

@@ -168,7 +168,7 @@ object CarController {
             if (parkedUntil > 0L) {   // only while the 2-minute window runs (countdown, then hide)
                 updateDriving()
                 if (SystemClock.elapsedRealtime() >= parkedUntil) parkedUntil = 0L
-            }
+            } else if (FixedSpot.running) updateDriving(quiet = true)   // "Poste fixe": waiting time, position too old…
             handler.postDelayed(this, 1000)
         }
     }
@@ -190,15 +190,20 @@ object CarController {
     fun startSpeedWatch() { handler.removeCallbacks(recheck); handler.post(recheck) }
     fun stopSpeedWatch() { handler.removeCallbacks(recheck); parkedUntil = 0L }
 
-    private fun updateDriving() {
+    /** Called when "Poste fixe" gets a new position. */
+    fun refreshDriving() = updateDriving()
+
+    private fun updateDriving(quiet: Boolean = false) {
         val v = lastSpeed
+        val before = driving
         speedUnknown = v == null
         when {
-            v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil   // hidden unless confirmed parked
+            // hidden unless confirmed parked ("P"), or the phone hasn't moved for a while ("Poste fixe")
+            v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil && !FixedSpot.allowed()
             v > 2.0f -> { driving = true; parkedUntil = 0L }                       // above ~7 km/h
             v < 0.3f -> driving = false                                            // stopped
         }
-        applyDriving()
+        if (quiet && before == driving) ui?.setParkedInfo(speedUnknown, parkedSecondsLeft()) else applyDriving()
     }
 
     private fun applyDriving() {
