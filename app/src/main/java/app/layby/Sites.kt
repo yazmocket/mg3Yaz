@@ -76,6 +76,12 @@ object Sites {
             s("Stremio", "https://web.stremio.com"), s("Rakuten TV", "https://www.rakuten.tv"),
             s("Plex", "https://app.plex.tv/desktop"),
         )),
+        // mg3Yaz: short videos and podcasts (a podcast's sound keeps playing while driving, like any page)
+        Group("", "Vidéos courtes & podcasts", listOf(
+            s("TikTok", "https://www.tiktok.com"),
+            s("Apple Podcasts", "https://podcasts.apple.com/fr/", false),
+            s("Radio France", "https://www.radiofrance.fr/podcasts", false),
+        )),
         Group("US", "United States", listOf(
             s("Hulu", "https://www.hulu.com"), s("Peacock", "https://www.peacocktv.com"),
             s("Sling TV", "https://watch.sling.com"), s("Tubi", "https://tubitv.com"),
