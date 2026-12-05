@@ -55,7 +55,7 @@ object CarMedia {
                         CarController.pendingLink = site.url to site.desktop
                         setPlaybackState(PlaybackState.Builder()
                             .setState(PlaybackState.STATE_ERROR, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
-                            .setErrorMessage(PlaybackState.ERROR_CODE_APP_ERROR, "Ouvre mg3Yaz une fois sur l'écran, puis reviens ici")
+                            .setErrorMessage("Ouvre mg3Yaz une fois sur l'écran, puis reviens ici")
                             .setActions(ACTIONS).build())
                         lastPlaying = false; lastTitle = "\u0000"
                     }
