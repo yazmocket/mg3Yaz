@@ -120,6 +120,7 @@ object CarController {
 
     fun webBack(): Boolean = ui?.webBack() ?: false
     fun leaveAll() { pending = null; ui?.leaveAll() }
+    fun playPause() = ui?.mediaPlayPause(null)
 
     fun home() = ui?.showHome()
     fun back() = ui?.back()
@@ -172,7 +173,7 @@ object CarController {
             if (parkedUntil > 0L) {   // only while the 2-minute window runs (countdown, then hide)
                 updateDriving()
                 if (SystemClock.elapsedRealtime() >= parkedUntil) parkedUntil = 0L
-            } else if (FixedSpot.running) updateDriving(quiet = true)   // "Poste fixe": waiting time, position too old…
+            } else if (FixedSpot.running || gpsAt > 0L) updateDriving(quiet = true)   // "Poste fixe": waiting time, position too old…
             handler.postDelayed(this, 1000)
         }
     }
@@ -181,6 +182,23 @@ object CarController {
         lastSpeed = metersPerSecond
         updateDriving()
     }
+
+    // Optional phone-GPS speed (only used when the car gives none). Too old (no fix) = unknown.
+    private var gpsSpeed: Float? = null
+    private var gpsAt = 0L
+    val gpsActive get() = gpsAt > 0L
+
+    fun setGpsSpeed(metersPerSecond: Float?) {
+        gpsSpeed = metersPerSecond
+        gpsAt = if (metersPerSecond == null) 0L else SystemClock.elapsedRealtime()
+        updateDriving()
+    }
+
+    /** Told when the speed becomes known or unknown (the player screen then shows or hides "P"). */
+    val speedStateListeners = mutableListOf<() -> Unit>()
+
+    /** True when some speed is known (from the car, or from the phone's GPS if switched on). */
+    val speedKnown get() = !speedUnknown
 
     /** Called through Android Auto's parked-only "P" button: the car is parked right now. */
     fun confirmParked() {
@@ -198,9 +216,12 @@ object CarController {
     fun refreshDriving() = updateDriving()
 
     private fun updateDriving(quiet: Boolean = false) {
-        val v = lastSpeed
+        val gps = gpsSpeed?.takeIf { SystemClock.elapsedRealtime() - gpsAt < 5000 }
+        val v = lastSpeed ?: gps
         val before = driving
+        val wasUnknown = speedUnknown
         speedUnknown = v == null
+        if (wasUnknown != speedUnknown) speedStateListeners.toList().forEach { it() }
         when {
             // hidden unless confirmed parked ("P"), or the phone hasn't moved for a while ("Poste fixe")
             v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil && !FixedSpot.allowed()

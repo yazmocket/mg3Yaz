@@ -175,9 +175,14 @@ class PlayerScreen(carContext: CarContext, private val kind: Kind, private val s
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
         })
+        val refresh: () -> Unit = { invalidate() }
+        CarController.speedStateListeners += refresh
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             // Stop what played here, unless another player screen has already taken over the surface.
-            override fun onDestroy(owner: LifecycleOwner) { if (screenManager.top !is PlayerScreen) CarController.leaveAll() }
+            override fun onDestroy(owner: LifecycleOwner) {
+                CarController.speedStateListeners -= refresh
+                if (screenManager.top !is PlayerScreen) CarController.leaveAll()
+            }
         })
     }
 
@@ -194,16 +199,22 @@ class PlayerScreen(carContext: CarContext, private val kind: Kind, private val s
         val parked = Action.Builder().setTitle("P")
             .setOnClickListener(ParkedOnlyOnClickListener.create { CarController.confirmParked() })
             .build()
+        val playPause = Action.Builder().setTitle("⏯").setOnClickListener { CarController.playPause() }.build()
+        // "P" only when the car (and the optional phone GPS) give no speed; otherwise stopping is enough.
+        val needP = !CarController.speedKnown
         val strip = ActionStrip.Builder().addAction(act(R.drawable.ic_back) { goBack() })
         when (kind) {
             Kind.WEB -> {
+                strip.addAction(playPause)   // works while driving too: the sound keeps playing
                 strip.addAction(act(R.drawable.ic_fullscreen) { CarController.toggleFill() })
-                strip.addAction(act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
+                strip.addAction(if (needP) parked else act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
             }
-            Kind.DASHBOARD -> strip.addAction(Action.Builder().setTitle("Maison").setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
-            Kind.DEEZER -> {}
+            Kind.DASHBOARD -> {
+                strip.addAction(Action.Builder().setTitle("Maison").setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
+                if (needP) strip.addAction(parked)
+            }
+            Kind.DEEZER -> if (needP) strip.addAction(parked)
         }
-        strip.addAction(parked)
         return NavigationTemplate.Builder()
             .setActionStrip(strip.build())
             .setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
@@ -259,26 +270,26 @@ class CarSpeed(private val carContext: CarContext) {
     private var energyListener: OnCarDataAvailableListener<EnergyLevel>? = null
 
     fun start() = startSpeedWithPermission()
-    fun stop() = stopSpeed()
+    fun stop() { stopSpeed(); gps.stop() }
 
     private fun startSpeedWithPermission() {
         val perm = "com.google.android.gms.permission.CAR_SPEED"
         // For Spaceship mode's drive view: the car's odometer, and its fuel or battery level and range.
         val extra = listOf("com.google.android.gms.permission.CAR_MILEAGE", "com.google.android.gms.permission.CAR_FUEL")
         fun has(p: String) = ContextCompat.checkSelfPermission(carContext, p) == PackageManager.PERMISSION_GRANTED
-        if (has(perm) && extra.all(::has)) {
-            startSpeed(); startCarInfo()
-        } else {
-            try {
-                carContext.requestPermissions(listOf(perm) + extra) { granted, _ ->
-                    if (granted.contains(perm) || has(perm)) startSpeed() else CarController.setSpeed(null)
-                    startCarInfo()
-                }
-            } catch (e: Exception) {
-                if (has(perm)) startSpeed() else CarController.setSpeed(null)
+        // mg3Yaz: the speed matters most, so it's asked for on its own (asking it together with other car
+        // permissions could get the whole request refused). Odometer and fuel are only nice-to-have.
+        if (has(perm)) startSpeed()
+        else try {
+            carContext.requestPermissions(listOf(perm)) { granted, _ ->
+                if (granted.contains(perm) || has(perm)) startSpeed() else CarController.setSpeed(null)
             }
-        }
+        } catch (e: Exception) { CarController.setSpeed(null) }
+        if (extra.all(::has)) startCarInfo()
+        gps.start()
     }
+
+    private val gps = GpsSpeed(carContext)
 
     private fun startSpeed() {
         try {

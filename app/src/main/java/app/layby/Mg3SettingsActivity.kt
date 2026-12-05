@@ -67,6 +67,25 @@ class Mg3SettingsActivity : AppCompatActivity() {
             { startActivity(Intent(this, ServicesActivity::class.java)) }, u.chevron()))
         list.addView(sites)
 
+        // Speed: what decides whether the picture shows
+        list.addView(u.section("Image à l'arrêt, son en roulant"))
+        val sp = u.card()
+        val carSpeed = "com.google.android.gms.permission.CAR_SPEED"
+        val hasSpeed = ContextCompat.checkSelfPermission(this, carSpeed) == PackageManager.PERMISSION_GRANTED
+        u.addRow(sp, u.row(u.icon(emoji = "🚗"), "Vitesse de la voiture",
+            if (hasSpeed) "Autorisée : l'image s'affiche dès que la voiture est arrêtée" else "À autoriser : sans elle, mg3Yaz ne sait pas si tu roules", null,
+            if (hasSpeed) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.ACCENT, filled = true) { requestPermissions(arrayOf(carSpeed), 13) }))
+        val gpsOn = GpsSpeed.isOn(this)
+        u.addRow(sp, u.row(u.icon(emoji = "🛰️"), "Vitesse GPS du téléphone",
+            "Seulement si la voiture ne donne pas sa vitesse : arrêté, l'image s'affiche ; en mouvement, elle se cache. Sans signal GPS, elle reste cachée.",
+            null, u.pill(if (gpsOn) "Activée" else "Désactivée", if (gpsOn) PhoneUi.GREEN else PhoneUi.MUTED, filled = gpsOn) {
+                if (!gpsOn && !hasLocation()) requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
+                GpsSpeed.setOn(this, !gpsOn)
+                toast(if (!gpsOn) "Pris en compte au prochain branchement. Choisis aussi « Toujours autoriser » la localisation." else "Vitesse GPS désactivée")
+                render()
+            }))
+        list.addView(sp)
+
         // Fixed post
         list.addView(u.section("Poste fixe"))
         val fx = u.card()

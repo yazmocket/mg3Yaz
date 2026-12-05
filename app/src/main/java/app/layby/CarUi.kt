@@ -213,9 +213,10 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         home.visibility = GONE; ambient.visibility = GONE
         dash.visibility = VISIBLE
         dash.start()
+        setDriving(isDriving)
     }
 
-    fun hideDashboard() { dash.stop(); dash.visibility = GONE }
+    fun hideDashboard() { dash.stop(); dash.visibility = GONE; setDriving(isDriving) }
 
     /** Back inside a web page: leaves full screen, then goes back in the page's history. False when there's nothing left. */
     fun webBack(): Boolean {
@@ -335,7 +336,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         nowPlaying.text = web.title?.takeIf { web.url != null } ?: ""
         // Spaceship mode turns into a calm drive view (speed, heading, odometer, fuel…) instead of being covered.
         ship.setDriving(driving)
-        cover.visibility = if (driving && ship.visibility != VISIBLE) VISIBLE else GONE
+        // The mg3Yaz screensaver stays on while driving (clock, weather, compass, place); only its news hides.
+        dash.setDriving(driving)
+        cover.visibility = if (driving && ship.visibility != VISIBLE && dash.visibility != VISIBLE) VISIBLE else GONE
     }
 
     private var bannerShown = false
@@ -346,7 +349,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         val wait = FixedSpot.secondsToWait()
         parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas · ou « P » (à l'arrêt)".format(wait / 60, wait % 60)
             else if (FixedSpot.running && wait < 0) "Poste fixe : position du téléphone en attente… · ou « P » (à l'arrêt)"
-            else "Garé ? Appuie sur « P » en haut à droite : l'image s'affiche 2 min (seulement à l'arrêt)"
+            else "La voiture ne donne pas sa vitesse. Sur le téléphone : Réglages mg3Yaz → Vitesse. En attendant, garé : « P » en haut à droite (2 min)"
         if (parkedTimer.parent == null) addView(parkedTimer, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
         if (speedUnknown && secondsLeft > 0) {
             parkedTimer.text = "Image encore %d:%02d · « P » pour prolonger (à l'arrêt)".format(secondsLeft / 60, secondsLeft % 60)

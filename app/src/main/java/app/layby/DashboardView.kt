@@ -72,6 +72,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val news = label(17f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     private val newsSource = label(11f, ACCENT, bold = true).apply { text = "ACTU" ; letterSpacing = 0.15f }
     private val scenes = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
+    private lateinit var newsBar: View
 
     private var headlines: List<String> = emptyList()
     private var headlineIndex = 0
@@ -137,17 +138,21 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         root.addView(scenes, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
 
         // News ticker
-        root.addView(LinearLayout(ctx).apply {
+        newsBar = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = glass(16); setPadding(dp(16), dp(10), dp(16), dp(10))
             addView(newsSource, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(12) })
             addView(news, LinearLayout.LayoutParams(0, WRAP, 1f))
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        }
+        root.addView(newsBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
 
         news.text = "Chargement de l'actualité…"
         place.text = "Position…"
         weatherText.text = "Météo…"
     }
+
+    /** While driving: no reading, so the news ticker hides; the rest stays (one glance is enough). */
+    fun setDriving(driving: Boolean) { newsBar.visibility = if (driving) GONE else VISIBLE }
 
     // ---------- lifecycle ----------
 
