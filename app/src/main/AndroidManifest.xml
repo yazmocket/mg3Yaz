@@ -143,6 +143,12 @@
             android:name=".PhoneWebActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize" />
         <activity android:name=".Mg3SettingsActivity" android:exported="false" />
+        <!-- mg3Yaz as an audio app in Android Auto: media card next to Maps, services playable while driving -->
+        <service android:name=".MediaService" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
         <activity android:name=".TeamsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TilesActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />

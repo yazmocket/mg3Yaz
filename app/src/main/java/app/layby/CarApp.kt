@@ -209,7 +209,11 @@ class PlayerScreen(carContext: CarContext, private val kind: Kind, private val s
         }
         return NavigationTemplate.Builder()
             .setActionStrip(strip.build())
-            .setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
+            .setMapActionStrip(ActionStrip.Builder()
+                .addAction(Action.Builder()   // "Son seul" by hand (the automatic hiding stays on anyway)
+                    .setIcon(carIcon(carContext, if (CarController.manualAudio) R.drawable.ic_show_picture else R.drawable.ic_audio_only))
+                    .setOnClickListener { CarController.toggleManualAudio(); invalidate() }.build())
+                .addAction(Action.PAN).build())
             .setPanModeListener { }
             .build()
     }

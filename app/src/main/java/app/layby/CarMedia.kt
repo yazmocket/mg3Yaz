@@ -28,9 +28,16 @@ object CarMedia {
         }
     }
 
+    /** For the Android Auto media source (MediaService): the same session, so its card controls what plays. */
+    fun token(c: Context): MediaSession.Token { ensure(c); return session!!.sessionToken }
+
     fun start(c: Context) {
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, 1500)
+        ensure(c)
+    }
+
+    private fun ensure(c: Context) {
         if (session != null) return
         session = MediaSession(c.applicationContext, "mg3Yaz").apply {
             setCallback(object : MediaSession.Callback() {
@@ -41,9 +48,29 @@ object CarMedia {
                 override fun onSkipToPrevious() { CarController.ui?.mediaSkip(forward = false) }
                 override fun onFastForward() { CarController.ui?.mediaSkip(forward = true) }
                 override fun onRewind() { CarController.ui?.mediaSkip(forward = false) }
+                // From the media card / mg3Yaz's audio list in Android Auto (works while driving: sound only).
+                override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) {
+                    val site = Sites.load(c).firstOrNull { it.url == mediaId } ?: return
+                    if (!CarController.openFromPhone(site.url, site.desktop)) {
+                        CarController.pendingLink = site.url to site.desktop
+                        setPlaybackState(PlaybackState.Builder()
+                            .setState(PlaybackState.STATE_ERROR, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
+                            .setErrorMessage(PlaybackState.ERROR_CODE_APP_ERROR, "Ouvre mg3Yaz une fois sur l'écran, puis reviens ici")
+                            .setActions(ACTIONS).build())
+                        lastPlaying = false; lastTitle = "\u0000"
+                    }
+                }
             })
+            setPlaybackState(PlaybackState.Builder().setActions(ACTIONS)
+                .setState(PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
+            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "mg3Yaz").build())
+            isActive = true
         }
     }
+
+    private const val ACTIONS = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or
+        PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
 
     fun stop() {
         handler.removeCallbacks(poll)
@@ -56,17 +83,15 @@ object CarMedia {
         val s = session ?: return
         if (playing == lastPlaying && title == lastTitle) return
         lastPlaying = playing; lastTitle = title
-        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP
         s.setPlaybackState(PlaybackState.Builder()
-            .setActions(actions)
+            .setActions(ACTIONS)
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
             .build())
         s.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "mg3Yaz" })
             .putString(MediaMetadata.METADATA_KEY_ARTIST, "mg3Yaz")
             .build())
-        // Active only while playing: when paused for good, the buttons go back to the last app that played.
-        if (playing) s.isActive = true
+        // mg3Yaz is a media source in Android Auto: stay active so its card stays next to Maps.
+        s.isActive = true
     }
 }

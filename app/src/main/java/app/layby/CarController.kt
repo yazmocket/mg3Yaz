@@ -231,8 +231,13 @@ object CarController {
         if (quiet && before == driving) ui?.setParkedInfo(speedUnknown, parkedSecondsLeft()) else applyDriving()
     }
 
+    /** "Son seul" button: hide the picture by hand, on top of the automatic hiding (which always stays on). */
+    var manualAudio = false
+        private set
+    fun toggleManualAudio() { manualAudio = !manualAudio; applyDriving() }
+
     private fun applyDriving() {
-        ui?.setDriving(driving)
+        ui?.setDriving(driving || manualAudio)
         ui?.setSpeedUnknown(speedUnknown)
         ui?.setParkedInfo(speedUnknown, parkedSecondsLeft())
     }
