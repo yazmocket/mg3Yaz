@@ -55,7 +55,7 @@ class PhoneLiveTvActivity : AppCompatActivity() {
         override fun onSessionSuspended(s: CastSession, reason: Int) {}
     }
 
-    /** The ← in the top bar and Back at the top of Live TV: Layby's main screen. */
+    /** The ← in the top bar and Back at the top of Live TV: mg3Yaz's main screen. */
     override fun onSupportNavigateUp(): Boolean { goHome(); return true }
 
     private fun goHome() {
@@ -90,7 +90,7 @@ class PhoneLiveTvActivity : AppCompatActivity() {
         addContentView(routeButton, ViewGroup.LayoutParams(1, 1))
         routeButton.alpha = 0f
 
-        // Back: inside Live TV first; at its top, to Layby's main screen rather than closing the app.
+        // Back: inside Live TV first; at its top, to mg3Yaz's main screen rather than closing the app.
         onBackPressedDispatcher.addCallback(this) { if (!tv.back()) goHome() }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         TvHealthWorker.schedule(this)
@@ -195,7 +195,7 @@ class PhoneLiveTvActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < 31) return
         AlertDialog.Builder(this)
             .setTitle("Start recordings on time")
-            .setMessage("To start planned recordings exactly on time, even with the screen off, allow \"Alarms & reminders\" for Layby on the next screen.")
+            .setMessage("To start planned recordings exactly on time, even with the screen off, allow \"Alarms & reminders\" for mg3Yaz on the next screen.")
             .setPositiveButton("Open settings") { _, _ ->
                 try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (e: Exception) {}
             }

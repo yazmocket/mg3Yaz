@@ -9,6 +9,7 @@ import org.json.JSONObject
  * Nothing is installed automatically: install it the same way as before (AA Enabler, UnknownAuto or KingInstaller).
  */
 object Updates {
+    private const val ENABLED = false
     private const val API = "https://api.github.com/repos/macchinina/layby/releases/latest"
     /** Every release, test versions ("pre-releases") included, newest first. */
     private const val API_ALL = "https://api.github.com/repos/macchinina/layby/releases?per_page=10"
@@ -48,6 +49,8 @@ object Updates {
 
     /** Checks GitHub in the background if it's time; [onNew] runs on the main thread when a newer version is found. */
     fun check(c: Context, force: Boolean = false, onNew: (Release) -> Unit = {}) {
+        // mg3Yaz is a personal build: don't offer the original app's updates.
+        if (!ENABLED) return
         val app = c.applicationContext
         val p = prefs(app)
         val now = System.currentTimeMillis()

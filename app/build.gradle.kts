@@ -8,7 +8,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.layby"
+        applicationId = "app.mg3yaz"
         minSdk = 26
         targetSdk = 35
         versionCode = 25

@@ -11,7 +11,7 @@ import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Lets Layby see what Spotify is playing (song, artist, position) and control it.
+ * Lets mg3Yaz see what Spotify is playing (song, artist, position) and control it.
  * Android only shares other apps' media sessions with an app that has "notification access".
  * The service itself does nothing; its presence is what grants the access.
  */
@@ -23,7 +23,7 @@ object NowPlaying {
     fun hasAccess(c: Context): Boolean =
         NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.packageName)
 
-    /** Opens Android's "notification access" screen, where Layby can be switched on. */
+    /** Opens Android's "notification access" screen, where mg3Yaz can be switched on. */
     fun openAccessSettings(c: Context) = try {
         c.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     } catch (e: Exception) { false }

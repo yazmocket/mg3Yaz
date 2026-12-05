@@ -234,7 +234,7 @@ class TvView(ctx: Context, private val openWeb: (String, Boolean) -> Unit) : Fra
         setPadding(dp(24), dp(28), dp(24), dp(24))
         addView(text(if (noSources) "Add your playlists to start" else if (TvRepo.loading) "Loading your channels…" else "No channels found", 24f, bold = true))
         addView(text(
-            if (noSources) "On your phone, open Layby → Sources & folders, and add a playlist you have the rights to (M3U link or Xtream login). If one stops working, the next takes over by itself."
+            if (noSources) "On your phone, open mg3Yaz → Sources & folders, and add a playlist you have the rights to (M3U link or Xtream login). If one stops working, the next takes over by itself."
             else if (TvRepo.loading) "Downloading channels, logos and the TV guide. The first time can take a minute."
             else "Check your sources on the phone: ${TvRepo.lastError}",
             15f, color = MUTED).apply { setPadding(0, dp(10), 0, dp(20)) })

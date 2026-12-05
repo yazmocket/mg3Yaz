@@ -8,7 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Optional ad and tracker blocking for the websites shown in Layby (off by default). Uses a public list of
+ * Optional ad and tracker blocking for the websites shown in mg3Yaz (off by default). Uses a public list of
  * known ad and tracking domains; requests to them are refused. Pages themselves are never blocked.
  */
 object AdBlock {

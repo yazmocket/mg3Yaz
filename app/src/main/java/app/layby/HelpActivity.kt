@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Help & settings: setting Layby up for Android Auto (with a check of how it was installed), reporting a
+ * Help & settings: setting mg3Yaz up for Android Auto (with a check of how it was installed), reporting a
  * problem with the details we need, beta versions, and backing up / restoring your settings.
  */
 class HelpActivity : AppCompatActivity() {
@@ -54,7 +54,7 @@ class HelpActivity : AppCompatActivity() {
         val lyricsOn = NowPlaying.hasAccess(this)
         u.addRow(st, u.row(u.icon(res = R.drawable.ms_lyrics, bg = 0xFF1DB954.toInt()), "Spotify lyrics on the car",
             if (lyricsOn) "On · the Spotify tile shows lyrics in time with the song"
-            else "Tap to allow “notification access”, so Layby can follow what Spotify plays",
+            else "Tap to allow “notification access”, so mg3Yaz can follow what Spotify plays",
             { if (!NowPlaying.openAccessSettings(this)) toast("Open Settings › Notifications › Notification access") },
             u.pill(if (lyricsOn) "On" else "Off", if (lyricsOn) PhoneUi.GREEN else PhoneUi.MUTED, filled = lyricsOn) {
                 if (!NowPlaying.openAccessSettings(this)) toast("Open Settings › Notifications › Notification access")
@@ -75,22 +75,22 @@ class HelpActivity : AppCompatActivity() {
         page.addView(st)
 
         // ---- Setting up ----
-        page.addView(u.section("Set up Layby for Android Auto"))
+        page.addView(u.section("Set up mg3Yaz for Android Auto"))
         val inst = Diagnostics.installer(this)
         val okInstall = Diagnostics.installerLooksOk(inst)
         val check = u.card()
         u.addRow(check, u.row(u.icon(res = R.drawable.ms_shield, bg = if (okInstall) PhoneUi.GREEN else PhoneUi.RED),
-            if (okInstall) "Installed the right way" else "Android Auto may hide Layby",
-            if (okInstall) "Installed by ${Diagnostics.installerName(inst)}. Android Auto should list Layby."
+            if (okInstall) "Installed the right way" else "Android Auto may hide mg3Yaz",
+            if (okInstall) "Installed by ${Diagnostics.installerName(inst)}. Android Auto should list mg3Yaz."
             else "Installed by ${Diagnostics.installerName(inst)}. Android Auto only lists apps that look like they came from Google Play: reinstall with one of the apps in step 1."))
         page.addView(check)
         val steps = u.card()
         listOf(
-            "1. Install with the right app" to "Use AA Enabler, UnknownAuto or KingInstaller to install the Layby APK. Installing it by tapping the file isn't enough: Android Auto hides it.",
+            "1. Install with the right app" to "Use AA Enabler, UnknownAuto or KingInstaller to install the mg3Yaz APK. Installing it by tapping the file isn't enough: Android Auto hides it.",
             "2. Turn on unknown sources" to "Android Auto settings › tap Version 10 times › ⋮ › Developer settings › Unknown sources: on.",
-            "3. Still not on the car?" to "Uninstall Layby, clear Android Auto's storage (Settings › Apps › Android Auto › Storage › Clear cache), then install again with step 1.",
+            "3. Still not on the car?" to "Uninstall mg3Yaz, clear Android Auto's storage (Settings › Apps › Android Auto › Storage › Clear cache), then install again with step 1.",
             "\"Android could not parse this APK\"" to "The file was incomplete or the wrong one. Download it again, wait until it's finished (about 8 MB), and pick it from Downloads.",
-            "Sound but no picture?" to "Layby draws with Android Auto's own screen, so it works on Android 15 and 16. If the screen stays black, open Layby on the phone once, then reconnect the car.",
+            "Sound but no picture?" to "mg3Yaz draws with Android Auto's own screen, so it works on Android 15 and 16. If the screen stays black, open mg3Yaz on the phone once, then reconnect the car.",
             "Picture hidden while driving" to "That's on purpose: the picture only shows when the car is parked. Sound and the steering-wheel buttons keep working.",
         ).forEach { (t, d) -> u.addRow(steps, u.row(null, t, d)) }
         page.addView(steps)
@@ -99,7 +99,7 @@ class HelpActivity : AppCompatActivity() {
         page.addView(u.section("Something not working?"))
         val rep = u.card()
         u.addRow(rep, u.row(u.icon(res = R.drawable.ms_web, bg = PhoneUi.BLUE), "Report a problem",
-            "Opens a GitHub issue with your Layby version, phone, Android and browser details filled in. Add what happened and a screenshot.",
+            "Opens a GitHub issue with your mg3Yaz version, phone, Android and browser details filled in. Add what happened and a screenshot.",
             { openLink(Diagnostics.reportUrl(this)) }, u.chevron()))
         page.addView(rep)
 
@@ -112,7 +112,7 @@ class HelpActivity : AppCompatActivity() {
             else "Off · you only get finished versions", null,
             u.pill(if (beta) "On" else "Off", if (beta) PhoneUi.GREEN else PhoneUi.MUTED, filled = beta) {
                 Updates.setBeta(this, !beta)
-                Updates.check(this, force = true) { toast("Layby ${it.version} is available") }
+                Updates.check(this, force = true) { toast("mg3Yaz ${it.version} is available") }
                 render()
             }))
         u.addRow(up, u.row(u.icon(res = R.drawable.ms_order), "All versions", "Release notes and downloads on GitHub",
@@ -124,15 +124,15 @@ class HelpActivity : AppCompatActivity() {
         val bk = u.card()
         u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), "Back up my settings",
             "Services, tiles, teams, TV sources and the rest, in one file. Sign-ins aren't included.",
-            { saveBackup.launch("Layby-settings.zip") }, u.chevron()))
-        u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), "Restore settings", "From a backup file. Layby restarts afterwards.",
+            { saveBackup.launch("mg3Yaz-settings.zip") }, u.chevron()))
+        u.addRow(bk, u.row(u.icon(res = R.drawable.ms_folder), "Restore settings", "From a backup file. mg3Yaz restarts afterwards.",
             { openBackup.launch(arrayOf("application/zip", "application/octet-stream")) }, u.chevron()))
         page.addView(bk)
         // ---- About ----
         page.addView(u.section("About"))
         val about = u.card()
         u.addRow(about, u.row(u.icon(res = R.drawable.ms_favorite, bg = 0xFFFF5E5B.toInt()), "Free, no ads",
-            "Layby is free, with no ads of its own and no advertising tracking. It sends anonymous usage statistics (which features are used, " +
+            "mg3Yaz is free, with no ads of its own and no advertising tracking. It sends anonymous usage statistics (which features are used, " +
             "never what you watch or anything personal) that you can turn off below. " +
             "If you'd like to say thanks, you can buy me a coffee.",
             { openLink(KOFI) }, u.pill("Buy me a coffee", PhoneUi.ACCENT, filled = true) { openLink(KOFI) }))
@@ -146,7 +146,7 @@ class HelpActivity : AppCompatActivity() {
         u.addRow(about, u.row(u.icon(res = R.drawable.ms_web), "Privacy details", "Exactly what is and isn't collected",
             { openLink("https://github.com/macchinina/layby/blob/main/docs/PRIVACY.md") }, u.chevron()))
         page.addView(about)
-        page.addView(u.note("Layby ${Updates.current(this)} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"))
+        page.addView(u.note("mg3Yaz ${Updates.current(this)} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"))
     }
 
     private fun confirmRestore(uri: Uri) {
@@ -154,9 +154,9 @@ class HelpActivity : AppCompatActivity() {
             .setMessage("Your current settings are replaced by the ones in the file. Sign-ins stay as they are.")
             .setPositiveButton("Restore") { _, _ ->
                 if (Backup.import(this, uri)) {
-                    toast("Restored. Layby is restarting…")
+                    toast("Restored. mg3Yaz is restarting…")
                     Backup.restart(this)
-                } else toast("That file isn't a Layby backup")
+                } else toast("That file isn't a mg3Yaz backup")
             }
             .setNegativeButton("Cancel", null).show()
     }
@@ -194,7 +194,7 @@ object Diagnostics {
     } catch (e: Exception) { "?" }
 
     fun text(c: Context): String = buildString {
-        appendLine("- Layby: ${Updates.current(c)}${if (Updates.beta(c)) " (beta versions on)" else ""}")
+        appendLine("- mg3Yaz: ${Updates.current(c)}${if (Updates.beta(c)) " (beta versions on)" else ""}")
         appendLine("- Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("- Android Auto: ${versionOf(c, "com.google.android.projection.gearhead")}")
         appendLine("- Browser engine (WebView): ${webViewVersion()}")
@@ -204,7 +204,7 @@ object Diagnostics {
     }
 
     fun reportUrl(c: Context): String {
-        val body = "**What happened?**\n\n\n**What did you expect?**\n\n\n**Screenshots** (drag them here)\n\n\n**Details** (filled in by Layby)\n" + text(c)
+        val body = "**What happened?**\n\n\n**What did you expect?**\n\n\n**Screenshots** (drag them here)\n\n\n**Details** (filled in by mg3Yaz)\n" + text(c)
         return Uri.parse(NEW_ISSUE).buildUpon()
             .appendQueryParameter("title", "")
             .appendQueryParameter("body", body)
@@ -216,14 +216,14 @@ object Diagnostics {
 object Backup {
     private fun dir(c: Context) = File(c.applicationInfo.dataDir, "shared_prefs")
 
-    /** Layby's own settings only: not the update check, nor files Android's browser or Google libraries keep. */
+    /** mg3Yaz's own settings only: not the update check, nor files Android's browser or Google libraries keep. */
     private fun keep(name: String) = name.endsWith(".xml") && name != "updates.xml" &&
         !name.startsWith("WebView") && !name.startsWith("com.google") && !name.startsWith("androidx")
 
     fun export(c: Context, uri: Uri): Boolean = try {
         c.contentResolver.openOutputStream(uri)!!.use { out ->
             ZipOutputStream(out).use { zip ->
-                zip.putNextEntry(ZipEntry("layby-backup.txt")); zip.write("Layby ${Updates.current(c)}".toByteArray()); zip.closeEntry()
+                zip.putNextEntry(ZipEntry("layby-backup.txt")); zip.write("mg3Yaz ${Updates.current(c)}".toByteArray()); zip.closeEntry()
                 dir(c).listFiles { f -> keep(f.name) }?.forEach { f ->
                     zip.putNextEntry(ZipEntry("prefs/" + f.name)); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
                 }
@@ -253,9 +253,9 @@ object Backup {
         }
     } catch (e: Exception) { false }
 
-    /** Settings are kept in memory while Layby runs: start it again so it reads the restored files. */
+    /** Settings are kept in memory while mg3Yaz runs: start it again so it reads the restored files. */
     fun restart(c: Context) {
-        // Ask Android to open Layby's home screen, then end this process: Android starts a fresh one for it.
+        // Ask Android to open mg3Yaz's home screen, then end this process: Android starts a fresh one for it.
         val i = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         c.startActivity(i)
         Runtime.getRuntime().exit(0)

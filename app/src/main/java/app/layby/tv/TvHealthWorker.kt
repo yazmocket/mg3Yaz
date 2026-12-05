@@ -40,7 +40,7 @@ class TvHealthWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             TvSources.setStatus(c, s.id, st.copy(failures = failures, channels = old?.channels ?: 0, hasEpg = old?.hasEpg ?: false))
 
             if (failures == 3) notify(c, "fail-${s.id}", "Source $letter (${s.name}) isn't working",
-                "It failed 3 checks in a row. Layby is using your other sources meanwhile.")
+                "It failed 3 checks in a row. mg3Yaz is using your other sources meanwhile.")
             if (st.expiresAt > 0) {
                 val days = ((st.expiresAt - System.currentTimeMillis()) / 86_400_000L).toInt()
                 for (threshold in listOf(7, 1)) {

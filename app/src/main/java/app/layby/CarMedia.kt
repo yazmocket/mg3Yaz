@@ -8,9 +8,9 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * The steering-wheel and car media buttons (play/pause, next, previous) for whatever plays on Layby's car
+ * The steering-wheel and car media buttons (play/pause, next, previous) for whatever plays on mg3Yaz's car
  * screen: a web page's video, Live TV, an audiobook, a phone video or Spotify on the lyrics screen.
- * Layby only claims the buttons while something of its own is actually playing, so it never takes them
+ * mg3Yaz only claims the buttons while something of its own is actually playing, so it never takes them
  * away from Spotify or the radio when it's idle.
  */
 object CarMedia {
@@ -32,7 +32,7 @@ object CarMedia {
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, 1500)
         if (session != null) return
-        session = MediaSession(c.applicationContext, "Layby").apply {
+        session = MediaSession(c.applicationContext, "mg3Yaz").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { CarController.ui?.mediaPlayPause(wantPlaying = true) }
                 override fun onPause() { CarController.ui?.mediaPlayPause(wantPlaying = false) }
@@ -63,8 +63,8 @@ object CarMedia {
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
             .build())
         s.setMetadata(MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "Layby" })
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, "Layby")
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "mg3Yaz" })
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, "mg3Yaz")
             .build())
         // Active only while playing: when paused for good, the buttons go back to the last app that played.
         if (playing) s.isActive = true

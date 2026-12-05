@@ -2,6 +2,7 @@ name: Build
 on:
   push:
     branches: [main]
+    paths-ignore: ['voyage-tv/**', '.github/workflows/voyage-tv.yml']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -37,12 +38,12 @@ jobs:
           LAYBY_KEY_PASSWORD: ${{ secrets.LAYBY_KEY_PASSWORD }}
         run: |
           chmod +x gradlew && ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "Layby-${GITHUB_REF_NAME//\//-}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "mg3Yaz-${GITHUB_REF_NAME//\//-}.apk"
           # Same file under a fixed name, so "releases/latest/download/Layby.apk" always gets the newest version.
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then cp app/build/outputs/apk/release/app-release.apk Layby.apk; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then cp app/build/outputs/apk/release/app-release.apk mg3Yaz.apk; fi
 
       - uses: actions/upload-artifact@v4
-        with: { name: Layby-apk, path: 'Layby-*.apk' }
+        with: { name: mg3Yaz-apk, path: 'mg3Yaz-*.apk' }
 
       # Tagging a version (e.g. v1.0.0) publishes it on the Releases page.
       - name: Publish release
@@ -50,8 +51,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            Layby-*.apk
-            Layby.apk
+            mg3Yaz-*.apk
+            mg3Yaz.apk
           generate_release_notes: true
           # Test versions (v2.0.0-beta1 …) go out as pre-releases: only people with "Beta versions" on get them.
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # Every push to main: a ready-to-download APK on the Releases page (tag "build-N").
+      - name: Publish test build
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: mg3Yaz build ${{ github.run_number }}
+          files: 'mg3Yaz-*.apk'

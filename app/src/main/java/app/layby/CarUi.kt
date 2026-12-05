@@ -37,6 +37,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val homeContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val fullscreen = FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
     private val nowPlaying = TextView(ctx)
+    private val parkedHint = TextView(ctx)
+    private val parkedTimer = TextView(ctx).apply {
+        textSize = 12f; setTextColor(Color.WHITE)
+        setBackgroundColor(0xCC000000.toInt()); setPadding(dp(10), dp(4), dp(10), dp(4))
+        visibility = GONE
+    }
     private val spotifyCard = buildSpotifyCard() // must be created before the cover that contains it
     private val cover = buildDrivingCover()
     private val banner = TextView(ctx)
@@ -70,7 +76,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         home.addView(homeContent, FrameLayout.LayoutParams(MATCH, WRAP))
 
         banner.apply {
-            text = "Speed not available — watch only when parked"
+            text = "Speed not available from the car — picture hidden"
             setTextColor(Color.WHITE); textSize = 12f
             setBackgroundColor(0xCC8A6D00.toInt()); setPadding(dp(10), dp(4), dp(10), dp(4))
             visibility = GONE
@@ -295,6 +301,17 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     private var bannerShown = false
 
+    /** Car without speed: hint on the cover, and a countdown while the picture is shown after "P". */
+    fun setParkedInfo(speedUnknown: Boolean, secondsLeft: Int) {
+        parkedHint.visibility = if (speedUnknown) VISIBLE else GONE
+        if (parkedTimer.parent == null) addView(parkedTimer, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
+        if (speedUnknown && secondsLeft > 0) {
+            parkedTimer.text = "Image encore %d:%02d · « P » pour prolonger (à l'arrêt)".format(secondsLeft / 60, secondsLeft % 60)
+            parkedTimer.visibility = VISIBLE
+            parkedTimer.bringToFront()
+        } else parkedTimer.visibility = GONE
+    }
+
     /** Shows the "speed not available" note once for 8 seconds, instead of covering the page. */
     fun setSpeedUnknown(unknown: Boolean) {
         if (!unknown) { banner.visibility = GONE; return }
@@ -330,6 +347,11 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             addView(TextView(context).apply {
                 text = "Picture hidden while driving — sound keeps playing"
                 textSize = 12f; setTextColor(0xFF888888.toInt()); gravity = Gravity.CENTER
+            })
+            addView(parkedHint.apply {
+                text = "Garé ? Appuie sur « P » en haut à droite : l'image s'affiche 2 min (seulement à l'arrêt)"
+                textSize = 13f; setTextColor(0xFFF2A93B.toInt()); gravity = Gravity.CENTER
+                setPadding(dp(24), dp(6), dp(24), 0); visibility = GONE
             })
             addView(Button(context).apply {
                 text = "▶❚❚  Keep listening · Play / Pause"; textSize = 18f; isAllCaps = false
@@ -395,7 +417,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         }
     }
 
-    /** Whether something of Layby's is playing, and its title, for the car's media buttons. */
+    /** Whether something of mg3Yaz's is playing, and its title, for the car's media buttons. */
     fun mediaStatus(cb: (Boolean, String) -> Unit) {
         when {
             lyrics.visibility == VISIBLE && lyrics.videoIsPlaying -> cb(true, "Song video")
@@ -425,7 +447,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         // Header
         homeContent.addView(LinearLayout(c).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label("Layby", 22f, bold = true), LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("mg3Yaz", 22f, bold = true), LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(TextClock(c).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 20f; setTextColor(Color.WHITE) })
         })
 
@@ -437,7 +459,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 background = rounded(0xCC1E6B3A.toInt(), dp(12).toFloat())
                 setPadding(dp(14), dp(8), dp(14), dp(8))
                 addView(ImageView(c).apply { setImageResource(app.layby.R.drawable.ms_update) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(10) })
-                addView(label("Layby ${up.version} is out · open Layby on your phone to update", 14f), LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(label("mg3Yaz ${up.version} is out · open mg3Yaz on your phone to update", 14f), LinearLayout.LayoutParams(0, WRAP, 1f))
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
         }
 
@@ -786,7 +808,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         super.onAttachedToWindow()
         if (mirrorListener !in Mirror.listeners) Mirror.listeners.add(mirrorListener)
         if (lyrics.visibility == VISIBLE) lyrics.start()
-        // A link shared from the phone before Layby was on the car.
+        // A link shared from the phone before mg3Yaz was on the car.
         CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; post { open(u, d) } }
     }
 
@@ -795,7 +817,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         mirrorHint.visibility = VISIBLE
         mirrorHint.text = "Look at your phone: tap \"Start\" to share the screen (one app or the entire screen).\n\n" +
             "Then open the app you want on the phone, for example a game-streaming app with a Bluetooth controller.\n\n" +
-            "Nothing on the phone? Open Layby on the phone and tap \"Phone screen on the car\"."
+            "Nothing on the phone? Open mg3Yaz on the phone and tap \"Phone screen on the car\"."
     }
 
     /** A phone app the user put on the car screen: opens it on the phone and shows the phone screen here. */

@@ -44,7 +44,7 @@ object Lyrics {
 
     private fun get(url: String): String? = try {
         val conn = Net.open(url)
-        conn.setRequestProperty("User-Agent", "Layby (personal Android Auto app)")
+        conn.setRequestProperty("User-Agent", "mg3Yaz (personal Android Auto app)")
         try { if (conn.responseCode == 200) conn.inputStream.bufferedReader().readText() else null } finally { conn.disconnect() }
     } catch (e: Exception) { null }
 

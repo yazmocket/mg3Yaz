@@ -42,12 +42,12 @@ data class Recording(
 )
 
 /**
- * Records live channels to the phone (Movies/Layby Recordings), now or at a future time.
+ * Records live channels to the phone (Movies/mg3Yaz Recordings), now or at a future time.
  * Starts 2 minutes early and runs 5 minutes late, because programmes rarely keep to the minute.
  */
 object TvRecorder {
     private const val KEY = "tv_recordings_v1"
-    const val FOLDER = "Layby Recordings"
+    const val FOLDER = "mg3Yaz Recordings"
     const val EARLY_MS = 2 * 60_000L
     const val LATE_MS = 5 * 60_000L
 
@@ -315,7 +315,7 @@ class TvRecordReceiver : BroadcastReceiver() {
         val id = i.getStringExtra("id") ?: return
         try { ContextCompat.startForegroundService(c, Intent(c, TvRecordService::class.java).putExtra("id", id)) }
         catch (e: Exception) {
-            TvRecorder.update(c, id) { it.copy(status = TvRecorder.FAILED, message = "Android didn't let the recording start in the background. Allow \"Alarms & reminders\" for Layby.") }
+            TvRecorder.update(c, id) { it.copy(status = TvRecorder.FAILED, message = "Android didn't let the recording start in the background. Allow \"Alarms & reminders\" for mg3Yaz.") }
         }
     }
 }

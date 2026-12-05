@@ -74,7 +74,7 @@ object Mirror {
         if (d == null) {
             // Android allows one virtual display per permission, so it is created once and then re-pointed.
             display = try {
-                p.createVirtualDisplay("Layby mirror", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, Net.main)
+                p.createVirtualDisplay("mg3Yaz mirror", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, Net.main)
             } catch (e: Exception) { null }
         } else {
             try { d.resize(w, h, dpi); d.surface = surface } catch (e: Exception) {}

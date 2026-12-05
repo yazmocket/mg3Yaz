@@ -57,7 +57,7 @@ object Sites {
     fun isFirstRun(c: Context) = Prefs.sp(c).getString(KEY, null) == null
 
     /**
-     * Shortcuts to the web players of popular services, grouped by where they're available. Layby isn't
+     * Shortcuts to the web players of popular services, grouped by where they're available. mg3Yaz isn't
      * affiliated with any of them; these are just web addresses, like browser bookmarks.
      */
     data class Group(val code: String, val title: String, val sites: List<Site>)

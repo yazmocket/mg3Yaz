@@ -422,7 +422,7 @@ class LyricsView(ctx: Context) : FrameLayout(ctx) {
     private fun songChanged() {
         val c = controller
         if (!NowPlaying.hasAccess(context)) {
-            showInfo("To follow Spotify, Layby needs “notification access”.\n\nOn the phone, open Layby → Spotify lyrics and switch it on.",
+            showInfo("To follow Spotify, mg3Yaz needs “notification access”.\n\nOn the phone, open mg3Yaz → Spotify lyrics and switch it on.",
                 "Open the setting on the phone") { NowPlaying.openAccessSettings(context) }
             setSong(null); return
         }

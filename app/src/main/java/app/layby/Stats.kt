@@ -14,11 +14,11 @@ import app.layby.tv.TvRepo
  * Anonymous usage statistics (on by default, one switch to turn off; see docs/PRIVACY.md).
  *
  * What is sent: which features and which built-in services are opened, car sessions and their length,
- * a daily "active" ping, crashes, Layby and Android version, phone model and the phone's language setting.
+ * a daily "active" ping, crashes, mg3Yaz and Android version, phone model and the phone's language setting.
  * Never: web addresses, titles, playlists or TV sources, sign-ins, what you type, or location.
  * Websites you added yourself are only counted as "custom".
  *
- * Each install has a random ID made up by Layby (not tied to the phone or to you), so users can be
+ * Each install has a random ID made up by mg3Yaz (not tied to the phone or to you), so users can be
  * counted. Events go to PostHog's EU servers as anonymous events (no person profiles), and the project is
  * set to discard IP addresses. Nothing is sent before the first-launch notice has been shown.
  */
@@ -30,7 +30,7 @@ object Stats {
     private fun prefs(c: Context) = c.getSharedPreferences("stats", Context.MODE_PRIVATE)
 
     /** The user's choice: on unless turned off. */
-    fun isOn(c: Context) = prefs(c).getBoolean("on", true)
+    fun isOn(c: Context) = prefs(c).getBoolean("on", false)
     fun setOn(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean("on", on).apply()
         if (!on) prefs(c).edit().remove("queue").apply() // drop anything not yet sent
@@ -73,7 +73,7 @@ object Stats {
         } catch (_: Exception) {}
     }
 
-    /** One "active" event per day, with a few counts that show how Layby is set up. */
+    /** One "active" event per day, with a few counts that show how mg3Yaz is set up. */
     fun daily(c: Context) {
         val app = c.applicationContext
         if (!active(app)) return

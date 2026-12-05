@@ -36,7 +36,7 @@
     </queries>
 
     <application
-        android:label="Layby"
+        android:label="mg3Yaz"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.CarHub"
@@ -77,7 +77,7 @@
             android:name=".tv.PhoneLiveTvActivity"
             android:exported="true"
             android:taskAffinity="app.layby.livetv"
-            android:label="Layby TV"
+            android:label="mg3Yaz TV"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>
@@ -146,11 +146,11 @@
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".SpaceshipActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
 
-        <!-- Share › Layby from any app: opens the link on the car screen -->
+        <!-- Share › mg3Yaz from any app: opens the link on the car screen -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
-            android:label="Layby · on the car"
+            android:label="mg3Yaz · on the car"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -165,7 +165,7 @@
         <service
             android:name=".NowPlayingService"
             android:exported="true"
-            android:label="Layby · Spotify lyrics"
+            android:label="mg3Yaz · Spotify lyrics"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

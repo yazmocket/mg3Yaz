@@ -26,7 +26,7 @@ data class Match(
     }
     fun isLive(now: Instant = Instant.now()) = !now.isBefore(kickoff) && now.isBefore(kickoff.plusSeconds(lengthSeconds))
 
-    /** Layby doesn't guess broadcasters (they differ by country). */
+    /** mg3Yaz doesn't guess broadcasters (they differ by country). */
     fun platforms(c: Context): List<Site> = emptyList()
     fun note(): String = ""
 

@@ -19,6 +19,7 @@ import androidx.car.app.hardware.info.Speed
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.ParkedOnlyOnClickListener
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -53,11 +54,13 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
                 stopSpeed()
+                CarController.stopSpeedWatch()
                 CarController.leaveApp = null
                 CarController.openKeyboard = null
                 CarController.release()
             }
         })
+        CarController.startSpeedWatch()
         startSpeedWithPermission()
     }
 
@@ -66,8 +69,14 @@ class BrowserScreen(carContext: CarContext) : Screen(carContext), SurfaceCallbac
             Action.Builder().setTitle(title).setOnClickListener { onClick() }.build()
 
         // Android Auto requires at least one button here; the real controls are in CarHub's own sidebar.
+        // "P": Android Auto only runs it while the car is parked (otherwise it shows its own message).
+        // For cars that don't share their speed, it shows the picture for 2 minutes.
+        val parked = Action.Builder().setTitle("P")
+            .setOnClickListener(ParkedOnlyOnClickListener.create { CarController.confirmParked() })
+            .build()
         val strip = ActionStrip.Builder()
             .addAction(act("⌂") { CarController.home() })
+            .addAction(parked)
             .build()
 
         return NavigationTemplate.Builder()

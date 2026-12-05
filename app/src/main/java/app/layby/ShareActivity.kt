@@ -7,8 +7,8 @@ import android.os.Bundle
 import android.widget.Toast
 
 /**
- * "Share › Layby" from any app (YouTube, a browser, a streaming app's share button): opens the link on the
- * car screen. If Layby isn't on the car yet, the link waits and opens as soon as it is.
+ * "Share › mg3Yaz" from any app (YouTube, a browser, a streaming app's share button): opens the link on the
+ * car screen. If mg3Yaz isn't on the car yet, the link waits and opens as soon as it is.
  */
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +28,7 @@ class ShareActivity : Activity() {
                 Toast.makeText(this, "Opened on the car screen", Toast.LENGTH_SHORT).show()
             } else {
                 CarController.pendingLink = u to desktop
-                Toast.makeText(this, "It opens on the car as soon as Layby is on the car screen", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "It opens on the car as soon as mg3Yaz is on the car screen", Toast.LENGTH_LONG).show()
             }
         }
         finish()
@@ -42,7 +42,7 @@ object ShareLinks {
 
     /**
      * The address to open on the car and whether as the computer version: a service you added keeps its own
-     * setting; YouTube links go to the phone version of YouTube (which Layby uses); anything else as a computer.
+     * setting; YouTube links go to the phone version of YouTube (which mg3Yaz uses); anything else as a computer.
      */
     fun forCar(c: android.content.Context, url: String): Pair<String, Boolean> {
         val uri = Uri.parse(url)

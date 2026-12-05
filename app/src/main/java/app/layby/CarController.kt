@@ -40,10 +40,11 @@ object CarController {
     private var h = 0
     private var dpi = 0
 
-    private var driving = false
+    // Starts hidden: the picture only appears once the car is known to be stopped.
+    private var driving = true
     private var speedUnknown = true
 
-    /** A link shared from the phone ("Share › Layby") while Layby wasn't on the car yet. */
+    /** A link shared from the phone ("Share › mg3Yaz") while mg3Yaz wasn't on the car yet. */
     var pendingLink: Pair<String, Boolean>? = null
 
     /** Set while the car-screen activity (parked app) is open. */
@@ -145,12 +146,44 @@ object CarController {
     var energyPercent: Float? = null
     var rangeMeters: Float? = null
 
+    // Some cars (e.g. Kia) don't share their speed. Then the picture stays hidden, except for
+    // 2 minutes after the "P" button, which Android Auto only lets work while the car is parked.
+    private const val PARKED_WINDOW_MS = 2 * 60 * 1000L
+    private var parkedUntil = 0L
+    private val recheck = object : Runnable {
+        override fun run() {
+            if (parkedUntil > 0L) {   // only while the 2-minute window runs (countdown, then hide)
+                updateDriving()
+                if (SystemClock.elapsedRealtime() >= parkedUntil) parkedUntil = 0L
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
     fun setSpeed(metersPerSecond: Float?) {
         lastSpeed = metersPerSecond
-        speedUnknown = metersPerSecond == null
-        if (metersPerSecond != null) {
-            if (metersPerSecond > 2.0f) driving = true          // above ~7 km/h
-            else if (metersPerSecond < 0.3f) driving = false    // stopped
+        updateDriving()
+    }
+
+    /** Called through Android Auto's parked-only "P" button: the car is parked right now. */
+    fun confirmParked() {
+        parkedUntil = SystemClock.elapsedRealtime() + PARKED_WINDOW_MS
+        updateDriving()
+    }
+
+    /** Seconds left before the picture hides again (0 if not unlocked). */
+    fun parkedSecondsLeft(): Int = ((parkedUntil - SystemClock.elapsedRealtime()) / 1000).toInt().coerceAtLeast(0)
+
+    fun startSpeedWatch() { handler.removeCallbacks(recheck); handler.post(recheck) }
+    fun stopSpeedWatch() { handler.removeCallbacks(recheck); parkedUntil = 0L }
+
+    private fun updateDriving() {
+        val v = lastSpeed
+        speedUnknown = v == null
+        when {
+            v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil   // hidden unless confirmed parked
+            v > 2.0f -> { driving = true; parkedUntil = 0L }                       // above ~7 km/h
+            v < 0.3f -> driving = false                                            // stopped
         }
         applyDriving()
     }
@@ -158,6 +191,7 @@ object CarController {
     private fun applyDriving() {
         ui?.setDriving(driving)
         ui?.setSpeedUnknown(speedUnknown)
+        ui?.setParkedInfo(speedUnknown, parkedSecondsLeft())
     }
 
     // ---------- touch ----------

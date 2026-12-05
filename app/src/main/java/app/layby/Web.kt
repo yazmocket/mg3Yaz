@@ -118,7 +118,7 @@ class CarHubWebClient : WebViewClient() {
         val host = request.url.host.orEmpty()
         val path = request.url.path.orEmpty()
         if ((host == "play.google.com" && path.startsWith("/store")) || host == "apps.apple.com" || host == "itunes.apple.com") {
-            android.widget.Toast.makeText(view.context, "This service wants its own app here. Layby stays on the website.", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(view.context, "This service wants its own app here. mg3Yaz stays on the website.", android.widget.Toast.LENGTH_SHORT).show()
             return true
         }
         // Every new page, not only the first one, goes without the in-app-browser header (see WebSetup.load).

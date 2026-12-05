@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
         CrashLog.install(this)
         AdBlock.init(this)
         if (isOnCarDisplay()) { showCarScreen(); return }
-        title = "Layby"
+        title = "mg3Yaz"
         window.decorView.post { CrashLog.showIfAny(this) }
         // Allow the "source about to expire" alerts, and start the background checks.
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
@@ -73,12 +73,12 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         list.removeAllViews()
         val u = ui
-        list.addView(u.title("Layby", "Sign in once here: the car uses the same sign-ins."))
+        list.addView(u.title("mg3Yaz", "Sign in once here: the car uses the same sign-ins."))
 
         // A new version is out
         Updates.available(this)?.let { up ->
             val card = u.card()
-            u.addRow(card, u.row(u.icon(res = R.drawable.ms_update, bg = PhoneUi.GREEN), "Layby ${up.version} is out",
+            u.addRow(card, u.row(u.icon(res = R.drawable.ms_update, bg = PhoneUi.GREEN), "mg3Yaz ${up.version} is out",
                 "You have ${Updates.current(this)}." + (if (up.notes.isNotBlank()) "\n" + up.notes else ""), null))
             u.addRow(card, LinearLayout(this).apply {
                 gravity = Gravity.END
@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
                 addView(u.pill("What's new", PhoneUi.BLUE) { openLink(Updates.PAGE) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = u.dp(8) })
                 addView(u.pill("Download", PhoneUi.GREEN, filled = true) {
-                    toast("Install it the same way as before (AA Enabler, UnknownAuto or KingInstaller) so Android Auto keeps showing Layby")
+                    toast("Install it the same way as before (AA Enabler, UnknownAuto or KingInstaller) so Android Auto keeps showing mg3Yaz")
                     openLink(up.apkUrl)
                 })
             })
@@ -114,7 +114,7 @@ class MainActivity : AppCompatActivity() {
                 u.pill("Sign in", PhoneUi.BLUE) { openOnPhone(s) },
                 u.pill("On car", PhoneUi.ACCENT, filled = true) {
                     val ok = CarController.openFromPhone(s.url, s.desktop)
-                    toast(if (ok) "Opened on the car screen" else "Open Layby on the car screen first")
+                    toast(if (ok) "Opened on the car screen" else "Open mg3Yaz on the car screen first")
                 }))
         }
         u.addRow(svc, u.row(u.icon(res = app.layby.R.drawable.ms_edit), "Edit streaming services", "Add, remove or reorder",
@@ -150,10 +150,10 @@ class MainActivity : AppCompatActivity() {
             null,
             u.pill(if (vidsOn) "On" else "Allow", if (vidsOn) PhoneUi.GREEN else PhoneUi.BLUE, filled = vidsOn) {
                 if (!vidsOn) {
-                    // Asked before and refused: Android won't ask again, so open Layby's settings page instead.
+                    // Asked before and refused: Android won't ask again, so open mg3Yaz's settings page instead.
                     val asked = Prefs.sp(this).getBoolean("asked_videos", false)
                     if (asked && !shouldShowRequestPermissionRationale(VideosView.PERMISSION)) {
-                        toast("Allow Photos and videos for Layby here")
+                        toast("Allow Photos and videos for mg3Yaz here")
                         startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
                     } else {
                         Prefs.sp(this).edit().putBoolean("asked_videos", true).apply()
@@ -195,7 +195,7 @@ class MainActivity : AppCompatActivity() {
         list.addView(u.section("Help"))
         val help = u.card()
         u.addRow(help, u.row(u.icon(res = app.layby.R.drawable.ms_link, bg = PhoneUi.ACCENT), "Send links to the car",
-            "In YouTube, a browser or any app, tap Share › Layby: the video opens on the car screen", null))
+            "In YouTube, a browser or any app, tap Share › mg3Yaz: the video opens on the car screen", null))
         u.addRow(help, u.row(u.icon(res = app.layby.R.drawable.ms_shield), "Help & settings",
             "Block ads, Spotify lyrics, Android Auto setup, report a problem, beta, backup", { startActivity(Intent(this, HelpActivity::class.java)) }, u.chevron()))
         list.addView(help)
@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
         if (Stats.noticeShown(this) || Sites.isFirstRun(this)) return
         AlertDialog.Builder(this)
             .setTitle("Anonymous usage statistics")
-            .setMessage("To see which features are used and fix what breaks, Layby now sends anonymous statistics: " +
+            .setMessage("To see which features are used and fix what breaks, mg3Yaz now sends anonymous statistics: " +
                 "which features and built-in services are opened, how long it's used on the car, crashes, and the app, " +
                 "Android and phone version.\n\nNever sent: web addresses, what you watch, playlists, sign-ins, what you type, " +
                 "or your location. You can change this any time in Help & settings.")

@@ -29,7 +29,7 @@ class ServicesActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         ui = PhoneUi(this)
         val page = ui.page()
-        if (Sites.isFirstRun(this)) page.addView(ui.title("Welcome to Layby", "Pick the services you use. They become tiles on the car screen. You can change this any time."))
+        if (Sites.isFirstRun(this)) page.addView(ui.title("Welcome to mg3Yaz", "Pick the services you use. They become tiles on the car screen. You can change this any time."))
         search = EditText(this).apply {
             hint = "Search services, e.g. Netflix or RaiPlay"
             setSingleLine(); imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -100,7 +100,7 @@ class ServicesActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null).show()
         }, u.chevron()))
         col.addView(other)
-        col.addView(u.note("Layby opens each service's own website, like a browser bookmark. It isn't affiliated with any of them. " +
+        col.addView(u.note("mg3Yaz opens each service's own website, like a browser bookmark. It isn't affiliated with any of them. " +
             "Some services limit picture quality inside apps, and a few refuse to play there at all."))
         if (first) {
             col.addView(u.space(16))
@@ -169,7 +169,7 @@ class ServicesActivity : AppCompatActivity() {
 
     private fun confirmReset(s: Site) {
         AlertDialog.Builder(this).setTitle("Reset ${s.name} sign-in?")
-            .setMessage("This signs you out of ${s.name} in Layby and clears its saved data. Other services are not affected. " +
+            .setMessage("This signs you out of ${s.name} in mg3Yaz and clears its saved data. Other services are not affected. " +
                 "Afterwards tap Sign in on the home screen to sign in again.")
             .setPositiveButton("Reset") { _, _ ->
                 resetSignIn(s.host)

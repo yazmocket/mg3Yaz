@@ -30,7 +30,7 @@ object CrashLog {
         try {
             val sw = StringWriter(); e.printStackTrace(PrintWriter(sw))
             val v = try { c.packageManager.getPackageInfo(c.packageName, 0).versionName } catch (x: Exception) { "?" }
-            File(c.filesDir, "last_crash.txt").writeText("Layby $v · $where\n\n$sw")
+            File(c.filesDir, "last_crash.txt").writeText("mg3Yaz $v · $where\n\n$sw")
         } catch (x: Exception) { }
     }
 
@@ -51,11 +51,11 @@ object CrashLog {
         f.delete()
         val tv = TextView(a).apply { setText(text.take(6000)); textSize = 11f; setTextIsSelectable(true); setPadding(40, 20, 40, 20) }
         AlertDialog.Builder(a)
-            .setTitle("Layby closed last time")
+            .setTitle("mg3Yaz closed last time")
             .setMessage(null)
             .setView(ScrollView(a).apply { addView(tv) })
             .setPositiveButton("Copy error") { _, _ ->
-                a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Layby error", text))
+                a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mg3Yaz error", text))
             }
             .setNegativeButton("Close", null)
             .show()

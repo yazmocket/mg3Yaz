@@ -22,7 +22,7 @@ object PhoneApps {
     fun add(c: Context, pkg: String) = save(c, chosen(c) + pkg)
     fun remove(c: Context, pkg: String) = save(c, chosen(c) - pkg)
 
-    /** Every app with a launcher icon, except Layby itself, sorted by name. */
+    /** Every app with a launcher icon, except mg3Yaz itself, sorted by name. */
     fun installed(c: Context): List<App> {
         val pm = c.packageManager
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)

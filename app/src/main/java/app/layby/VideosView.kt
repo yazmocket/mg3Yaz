@@ -120,7 +120,7 @@ class VideosView(ctx: Context) : FrameLayout(ctx) {
         listBox.removeAllViews()
         listBox.addView(text("Phone videos", 22f, bold = true))
         if (!hasAccess(context)) {
-            listBox.addView(text("On the phone, open Layby › Phone videos on the car and tap Allow, so Layby can show the videos saved on your phone.", 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+            listBox.addView(text("On the phone, open mg3Yaz › Phone videos on the car and tap Allow, so mg3Yaz can show the videos saved on your phone.", 15f, 0xFFB8B8C8.toInt()).apply { setPadding(0, dp(10), 0, 0) })
             return
         }
         Net.io.execute {
