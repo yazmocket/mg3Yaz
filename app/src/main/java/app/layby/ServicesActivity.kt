@@ -25,13 +25,13 @@ class ServicesActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Your services"
+        title = "Mes services"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         ui = PhoneUi(this)
         val page = ui.page()
-        if (Sites.isFirstRun(this)) page.addView(ui.title("Welcome to mg3Yaz", "Pick the services you use. They become tiles on the car screen. You can change this any time."))
+        if (Sites.isFirstRun(this)) page.addView(ui.title("Bienvenue", "Choisis les services que tu utilises : ils deviennent des tuiles sur l'écran de la voiture. Tu pourras changer ça quand tu veux."))
         search = EditText(this).apply {
-            hint = "Search services, e.g. Netflix or RaiPlay"
+            hint = "Rechercher, par ex. Netflix ou TikTok"
             setSingleLine(); imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(PhoneUi.TEXT); setHintTextColor(PhoneUi.MUTED); textSize = 16f
             background = ui.rounded(PhoneUi.CARD, 14, PhoneUi.LINE)
@@ -65,46 +65,45 @@ class ServicesActivity : AppCompatActivity() {
             if (!hit(s)) return@forEachIndexed
             found++
             u.addRow(card, u.row(u.icon(url = Sites.iconUrl(s)), s.name,
-                Site.baseHost(s.url) + if (s.desktop) " · computer version" else " · phone version", { options(i, s) },
+                Site.baseHost(s.url) + if (s.desktop) " · version ordinateur" else " · version mobile", { options(i, s) },
                 u.pill("↑", PhoneUi.BLUE) { move(i, -1) }.apply { alpha = if (i > 0) 1f else 0.3f },
                 u.pill("↓", PhoneUi.BLUE) { move(i, 1) }.apply { alpha = if (i < mine.size - 1) 1f else 0.3f },
                 u.pill("✕", PhoneUi.RED) { confirmRemove(i, s) }))
         }
-        if (mine.isEmpty() && q.isEmpty()) u.addRow(card, u.row(u.icon(res = app.layby.R.drawable.ms_add), "Nothing here yet", "Add services from the list below"))
-        if (card.childCount > 0) { col.addView(u.section("Your services")); col.addView(card) }
-        if (mine.isNotEmpty() && q.isEmpty()) col.addView(u.note("Tap a service for its settings: computer or phone version, and Reset sign-in."))
+        if (mine.isEmpty() && q.isEmpty()) u.addRow(card, u.row(u.icon(res = app.layby.R.drawable.ms_add), "Aucun service pour l'instant", "Ajoute-les depuis la liste en dessous"))
+        if (card.childCount > 0) { col.addView(u.section("Mes services")); col.addView(card) }
+        if (mine.isNotEmpty() && q.isEmpty()) col.addView(u.note("Touche un service pour ses réglages : version ordinateur ou mobile, et déconnexion."))
 
         Sites.catalog(this).forEach { g ->
             val available = g.sites.filter { c -> mine.none { it.matches(c.url) } && hit(c) }
             found += available.size
             if (available.isEmpty()) return@forEach
-            col.addView(u.section("Add · ${g.title}"))
+            col.addView(u.section(g.title))
             val gc = u.card()
             available.forEach { s ->
                 u.addRow(gc, u.row(u.icon(url = Sites.iconUrl(s)), s.name, Site.baseHost(s.url), null,
-                    u.pill("Add", PhoneUi.ACCENT, filled = true) { Sites.save(this, Sites.load(this) + s); render() }))
+                    u.pill("Ajouter", PhoneUi.ACCENT, filled = true) { Sites.save(this, Sites.load(this) + s); render() }))
             }
             col.addView(gc)
         }
 
         if (q.isNotEmpty() && found == 0)
-            col.addView(u.note("No service called “$query” in the list. You can add it as a website below."))
+            col.addView(u.note("Aucun service « $query » dans la liste. Tu peux l'ajouter comme site web juste en dessous."))
 
-        col.addView(u.section("Something else"))
+        col.addView(u.section("Autre chose"))
         val other = u.card()
-        u.addRow(other, u.row(u.icon(res = app.layby.R.drawable.ms_web), "Add any website", "Any web player or site you use, e.g. your Jellyfin or Emby server", { addOwn(query) }, u.chevron()))
-        u.addRow(other, u.row(u.icon(res = app.layby.R.drawable.ms_clear), "Clear my list", null, {
-            AlertDialog.Builder(this).setTitle("Remove all services?")
-                .setMessage("Your sign-ins stay; only the tiles are removed.")
-                .setPositiveButton("Remove all") { _, _ -> Sites.save(this, emptyList()); render() }
-                .setNegativeButton("Cancel", null).show()
+        u.addRow(other, u.row(u.icon(res = app.layby.R.drawable.ms_web), "Ajouter un site web", "N'importe quel lecteur ou site, par ex. ton serveur Jellyfin ou Plex", { addOwn(query) }, u.chevron()))
+        u.addRow(other, u.row(u.icon(res = app.layby.R.drawable.ms_clear), "Vider ma liste", null, {
+            AlertDialog.Builder(this).setTitle("Retirer tous les services ?")
+                .setMessage("Tes connexions sont gardées, seules les tuiles disparaissent.")
+                .setPositiveButton("Tout retirer") { _, _ -> Sites.save(this, emptyList()); render() }
+                .setNegativeButton("Annuler", null).show()
         }, u.chevron()))
         col.addView(other)
-        col.addView(u.note("mg3Yaz opens each service's own website, like a browser bookmark. It isn't affiliated with any of them. " +
-            "Some services limit picture quality inside apps, and a few refuse to play there at all."))
+        col.addView(u.note("mg3Yaz ouvre le site web de chaque service, comme un favori. Certains limitent la qualité d'image dans les applis, et quelques-uns refusent de lire."))
         if (first) {
             col.addView(u.space(16))
-            col.addView(u.bigButton("Done") {
+            col.addView(u.bigButton("Terminé") {
                 if (Sites.isFirstRun(this)) Sites.save(this, Sites.load(this))
                 finish()
             })
@@ -120,62 +119,60 @@ class ServicesActivity : AppCompatActivity() {
     }
 
     private fun confirmRemove(i: Int, s: Site) {
-        AlertDialog.Builder(this).setTitle("Remove ${s.name}?")
-            .setMessage("You can add it back any time from this screen.")
-            .setPositiveButton("Remove") { _, _ ->
+        AlertDialog.Builder(this).setTitle("Retirer ${s.name} ?")
+            .setMessage("Tu pourras le remettre quand tu veux depuis cet écran.")
+            .setPositiveButton("Retirer") { _, _ ->
                 Sites.save(this, Sites.load(this).toMutableList().also { if (i in it.indices) it.removeAt(i) }); render()
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton("Annuler", null).show()
     }
 
     private fun addOwn(prefill: String = "") {
-        val name = EditText(this).apply { hint = "Name (e.g. My TV)"; setText(prefill) }
-        val url = EditText(this).apply { hint = "Web address (e.g. example.com)" }
-        val desktop = CheckBox(this).apply { text = "Use the computer version of the site"; isChecked = true }
+        val name = EditText(this).apply { hint = "Nom (par ex. Ma télé)"; setText(prefill) }
+        val url = EditText(this).apply { hint = "Adresse web (par ex. exemple.com)" }
+        val desktop = CheckBox(this).apply { text = "Utiliser la version ordinateur du site"; isChecked = true }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
             addView(name); addView(url); addView(desktop)
         }
-        AlertDialog.Builder(this).setTitle("Add a website").setView(box)
-            .setPositiveButton("Add") { _, _ ->
+        AlertDialog.Builder(this).setTitle("Ajouter un site web").setView(box)
+            .setPositiveButton("Ajouter") { _, _ ->
                 val n = name.text.toString().trim(); val u = url.text.toString().trim()
                 if (n.isNotEmpty() && u.isNotEmpty()) { Sites.save(this, Sites.load(this) + Sites.newSite(this, n, u, desktop.isChecked)); render() }
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton("Annuler", null).show()
     }
 
     /** Per-service settings: computer/phone version and a clean sign-in reset. */
     private fun options(i: Int, s: Site) {
         val desktop = CheckBox(this).apply {
-            text = "Use the computer version of the site"; isChecked = s.desktop
+            text = "Utiliser la version ordinateur du site"; isChecked = s.desktop
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
             addView(desktop)
-            addView(ui.note("If a service stops playing after a few seconds or says your session expired, " +
-                "try switching this off, then use Reset sign-in and sign in again."))
+            addView(ui.note("Si un service s'arrête après quelques secondes ou dit que ta session a expiré, décoche cette case, puis touche Se déconnecter et reconnecte-toi."))
         }
         AlertDialog.Builder(this).setTitle(s.name).setView(box)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton("Enregistrer") { _, _ ->
                 if (desktop.isChecked != s.desktop) {
                     val l = Sites.load(this).toMutableList()
                     if (i in l.indices) { l[i] = l[i].copy(desktop = desktop.isChecked); Sites.save(this, l) }
                 }
                 render()
             }
-            .setNeutralButton("Reset sign-in") { _, _ -> confirmReset(s) }
-            .setNegativeButton("Cancel", null).show()
+            .setNeutralButton("Se déconnecter") { _, _ -> confirmReset(s) }
+            .setNegativeButton("Annuler", null).show()
     }
 
     private fun confirmReset(s: Site) {
-        AlertDialog.Builder(this).setTitle("Reset ${s.name} sign-in?")
-            .setMessage("This signs you out of ${s.name} in mg3Yaz and clears its saved data. Other services are not affected. " +
-                "Afterwards tap Sign in on the home screen to sign in again.")
-            .setPositiveButton("Reset") { _, _ ->
+        AlertDialog.Builder(this).setTitle("Se déconnecter de ${s.name} ?")
+            .setMessage("Tu seras déconnecté de ${s.name} dans mg3Yaz et ses données seront effacées. Les autres services ne changent pas. Ensuite, touche Se connecter sur l'écran d'accueil.")
+            .setPositiveButton("Se déconnecter") { _, _ ->
                 resetSignIn(s.host)
-                Toast.makeText(this, "${s.name} signed out. Sign in again from the home screen.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Déconnecté de ${s.name}. Reconnecte-toi depuis l'écran d'accueil.", Toast.LENGTH_LONG).show()
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton("Annuler", null).show()
     }
 
     /** Expire every cookie of this service's domain and delete its site storage (like "clear browsing data" for one site). */

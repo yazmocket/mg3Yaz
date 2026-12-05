@@ -41,6 +41,19 @@ class Mg3SettingsActivity : AppCompatActivity() {
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
     private fun hasLocation() = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun hasAlways() = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Position: first "while using", then "all the time" (Android Auto uses mg3Yaz while its phone screen is closed). */
+    private fun locationPill() = when {
+        !hasLocation() -> ui.pill("Autoriser", PhoneUi.ACCENT, filled = true) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
+        }
+        !hasAlways() -> ui.pill("Toujours autoriser", PhoneUi.ACCENT, filled = true) {
+            toast("Choisis « Toujours autoriser » pour mg3Yaz")
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 12)
+        }
+        else -> ui.status("OK", PhoneUi.GREEN)
+    }
 
     private fun render() {
         val u = ui
@@ -62,6 +75,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
             "Pour un écran Android Auto qui n'est pas dans une voiture qui roule (ex. un poste de garde). L'image s'affiche quand le téléphone n'a pas bougé depuis 3 min, et se cache dès qu'il bouge. Il faut la localisation.",
             null, u.pill(if (fixed) "Activé" else "Désactivé", if (fixed) PhoneUi.GREEN else PhoneUi.MUTED, filled = fixed) {
                 if (!fixed && !hasLocation()) requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
+                else if (!fixed && !hasAlways()) toast("Pense aussi à « Toujours autoriser » la localisation, plus bas")
                 FixedSpot.setOn(this, !fixed)
                 toast(if (!fixed) "Poste fixe activé (pris en compte au prochain branchement)" else "Poste fixe désactivé")
                 render()
@@ -85,10 +99,9 @@ class Mg3SettingsActivity : AppCompatActivity() {
         u.addRow(sv, u.row(u.icon(emoji = "🖼️"), "Fond d'écran", if (wall != null) "Ton image" else "Ciel de nuit par défaut", null,
             u.pill("Choisir", PhoneUi.BLUE) { pickWall.launch(arrayOf("image/*")) },
             *(if (wall != null) arrayOf(u.pill("Retirer", PhoneUi.MUTED) { Prefs.sp(this).edit().remove("dash_wall").apply(); render() }) else emptyArray())))
-        u.addRow(sv, u.row(u.icon(emoji = "📍"), "Localisation", if (hasLocation()) "Autorisée : météo, boussole et position" else "Pour la météo, la boussole et la position", null,
-            if (hasLocation()) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.BLUE, filled = true) {
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
-            }))
+        u.addRow(sv, u.row(u.icon(emoji = "📍"), "Localisation",
+            if (hasAlways()) "Autorisée : météo, boussole et position" else "Pour la météo, la boussole, la position et le poste fixe. Choisis « Toujours autoriser »", null,
+            locationPill()))
         u.addRow(sv, u.row(u.icon(emoji = "📰"), "Fil d'actualité", DashboardView.feed(this),
             { ask("Adresse du flux RSS", DashboardView.feed(this), "Vide = franceinfo") { Prefs.sp(this).edit().putString("dash_feed", it.trim()).apply(); render() } }, u.chevron()))
         list.addView(sv)

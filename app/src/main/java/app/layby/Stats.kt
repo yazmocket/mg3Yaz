@@ -30,7 +30,7 @@ object Stats {
     private fun prefs(c: Context) = c.getSharedPreferences("stats", Context.MODE_PRIVATE)
 
     /** The user's choice: on unless turned off. */
-    fun isOn(c: Context) = prefs(c).getBoolean("on", false)
+    fun isOn(c: Context) = false // mg3Yaz: never sends anything
     fun setOn(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean("on", on).apply()
         if (!on) prefs(c).edit().remove("queue").apply() // drop anything not yet sent

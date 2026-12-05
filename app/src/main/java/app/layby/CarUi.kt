@@ -78,7 +78,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         home.addView(homeContent, FrameLayout.LayoutParams(MATCH, WRAP))
 
         banner.apply {
-            text = "Speed not available from the car — picture hidden"
+            text = "La voiture ne donne pas sa vitesse : image cachée"
             setTextColor(Color.WHITE); textSize = 12f
             setBackgroundColor(0xCC8A6D00.toInt()); setPadding(dp(10), dp(4), dp(10), dp(4))
             visibility = GONE
@@ -331,7 +331,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun setDriving(driving: Boolean) {
         isDriving = driving
-        spotifyCard.visibility = if (Spotify.isInstalled(context)) VISIBLE else GONE
+        spotifyCard.visibility = GONE // mg3Yaz: Deezer keeps playing on its own
         nowPlaying.text = web.title?.takeIf { web.url != null } ?: ""
         // Spaceship mode turns into a calm drive view (speed, heading, odometer, fuel…) instead of being covered.
         ship.setDriving(driving)
@@ -388,7 +388,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(24), dp(2), dp(24), dp(2))
             })
             addView(TextView(context).apply {
-                text = "Picture hidden while driving — sound keeps playing"
+                text = "Image cachée en roulant, le son continue"
                 textSize = 12f; setTextColor(0xFF888888.toInt()); gravity = Gravity.CENTER
             })
             addView(parkedHint.apply {
@@ -397,13 +397,13 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 setPadding(dp(24), dp(6), dp(24), 0); visibility = GONE
             })
             addView(Button(context).apply {
-                text = "▶❚❚  Keep listening · Play / Pause"; textSize = 18f; isAllCaps = false
+                text = "▶❚❚  Lecture / Pause"; textSize = 18f; isAllCaps = false
                 setTextColor(Color.WHITE)
                 background = rounded(0xFF2A2A3A.toInt(), dp(14).toFloat())
                 setPadding(dp(28), dp(12), dp(28), dp(12))
                 setOnClickListener { mediaPlayPause(null) }
             }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
-            addView(Button(context).apply {
+            if (false) addView(Button(context).apply { // mg3Yaz: Spaceship removed
                 text = "Drive view · speed, heading, odometer"; textSize = 15f; isAllCaps = false
                 setTextColor(Color.WHITE)
                 background = rounded(0xFF26304A.toInt(), dp(14).toFloat())

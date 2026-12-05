@@ -4,6 +4,8 @@
     <!-- mg3Yaz screensaver: weather, compass and where you are -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Android Auto runs mg3Yaz while its phone screen is closed: "Allow all the time" keeps the position coming -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -31,6 +33,7 @@
     <!-- So the app can see whether Spotify is installed (Android 11+ package visibility) -->
     <queries>
         <package android:name="com.spotify.music" />
+        <package android:name="deezer.android.app" />
         <!-- To list the phone's apps for "Phone apps on the car" -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -82,12 +85,7 @@
             android:taskAffinity="app.layby.livetv"
             android:label="mg3Yaz TV"
             android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
 
         <!-- Recordings -->
         <service
@@ -169,7 +167,7 @@
         <service
             android:name=".NowPlayingService"
             android:exported="true"
-            android:label="mg3Yaz · Spotify lyrics"
+            android:label="mg3Yaz · Deezer et paroles"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

@@ -18,16 +18,17 @@ import android.widget.TextView
 /** Small set of building blocks so the phone screens share one dark, card-based look. */
 class PhoneUi(private val a: Activity) {
     companion object {
-        const val BG = 0xFF0E0F14.toInt()
-        const val CARD = 0xFF1A1C24.toInt()
-        const val LINE = 0xFF262935.toInt()
-        const val TEXT = 0xFFF0F0F5.toInt()
-        const val MUTED = 0xFF9C9EAD.toInt()
-        const val ACCENT = 0xFFE94560.toInt()
-        const val BLUE = 0xFF3D7BFF.toInt()
-        const val GREEN = 0xFF4AC07A.toInt()
+        // mg3Yaz "nuit d'hiver" palette
+        const val BG = 0xFF14182E.toInt()      // Nuit
+        const val CARD = 0xFF1E2442.toInt()    // Encre
+        const val LINE = 0xFF2B3256.toInt()
+        const val TEXT = 0xFFEEE8D6.toInt()    // Lune
+        const val MUTED = 0xFF9BA1BF.toInt()   // Brume
+        const val ACCENT = 0xFFFF8A2B.toInt()  // Citrouille: the main action
+        const val BLUE = 0xFF8FB8FF.toInt()    // Givre: secondary actions
+        const val GREEN = 0xFF6CCB8F.toInt()
         const val AMBER = 0xFFE0B64A.toInt()
-        const val RED = 0xFFE0594A.toInt()
+        const val RED = 0xFFE5604F.toInt()
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }
@@ -57,8 +58,8 @@ class PhoneUi(private val a: Activity) {
         if (sub != null) addView(text(sub, 14f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
     }
 
-    fun section(t: String): View = text(t.uppercase(), 12f, MUTED, bold = true).apply {
-        letterSpacing = 0.08f; setPadding(dp(6), dp(22), dp(6), dp(8))
+    fun section(t: String): View = text(t, 15f, MUTED, bold = true).apply {
+        setPadding(dp(6), dp(24), dp(6), dp(8))
     }
 
     /** A rounded card; rows added to it get thin separators. */
@@ -108,6 +109,7 @@ class PhoneUi(private val a: Activity) {
         gravity = Gravity.CENTER
         minWidth = dp(44)
         background = if (filled) rounded(color, 999) else rounded(Color.TRANSPARENT, 999, color)
+        if (filled && color == ACCENT) setTextColor(BG)
         setPadding(dp(14), dp(8), dp(14), dp(8))
         setOnClickListener { onClick() }
     }

@@ -20,15 +20,15 @@ class ShareActivity : Activity() {
         }
         val url = text?.let { ShareLinks.firstUrl(it) }
         if (url == null) {
-            Toast.makeText(this, "No link to send to the car", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Aucun lien à envoyer à la voiture", Toast.LENGTH_SHORT).show()
         } else {
             val (u, desktop) = ShareLinks.forCar(this, url)
             Stats.track(this, "share_to_car", mapOf("service" to Stats.serviceName(u), "car_connected" to (CarController.ui != null)))
             if (CarController.openFromPhone(u, desktop)) {
-                Toast.makeText(this, "Opened on the car screen", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Ouvert sur l'écran de la voiture", Toast.LENGTH_SHORT).show()
             } else {
                 CarController.pendingLink = u to desktop
-                Toast.makeText(this, "It opens on the car as soon as mg3Yaz is on the car screen", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Ça s'ouvrira dès que mg3Yaz sera sur l'écran de la voiture", Toast.LENGTH_LONG).show()
             }
         }
         finish()

@@ -66,7 +66,7 @@ object Sites {
         Site(name, url, desktop, 0xFF2A2D3A.toInt(), name.filter { it.isLetterOrDigit() }.take(3).uppercase())
 
     private val ALL_GROUPS = listOf(
-        Group("", "Available in many countries", listOf(
+        Group("", "Partout", listOf(
             s("YouTube", "https://m.youtube.com", false), s("Netflix", "https://www.netflix.com"),
             s("Prime Video", "https://www.primevideo.com"), s("Disney+", "https://www.disneyplus.com"),
             s("Apple TV+", "https://tv.apple.com"), s("HBO Max", "https://play.hbomax.com"),
@@ -77,24 +77,24 @@ object Sites {
             s("Plex", "https://app.plex.tv/desktop"),
         )),
         // mg3Yaz: short videos and podcasts (a podcast's sound keeps playing while driving, like any page)
-        Group("", "Vidéos courtes & podcasts", listOf(
+        Group("", "Vidéos courtes et podcasts", listOf(
             s("TikTok", "https://www.tiktok.com"),
             s("Apple Podcasts", "https://podcasts.apple.com/fr/", false),
             s("Radio France", "https://www.radiofrance.fr/podcasts", false),
         )),
-        Group("US", "United States", listOf(
+        Group("US", "États-Unis", listOf(
             s("Hulu", "https://www.hulu.com"), s("Peacock", "https://www.peacocktv.com"),
             s("Sling TV", "https://watch.sling.com"), s("Tubi", "https://tubitv.com"),
             s("PBS", "https://www.pbs.org/video"), s("ESPN", "https://www.espn.com/watch"),
             s("Fubo", "https://www.fubo.tv"), s("Philo", "https://www.philo.com"),
         )),
-        Group("GB", "United Kingdom", listOf(
+        Group("GB", "Royaume-Uni", listOf(
             s("BBC iPlayer", "https://www.bbc.co.uk/iplayer"), s("ITVX", "https://www.itv.com"),
             s("Channel 4", "https://www.channel4.com"), s("My5", "https://www.channel5.com"),
             s("NOW", "https://www.nowtv.com"), s("Sky Go", "https://www.sky.com/watch/sky-go"),
             s("TNT Sports", "https://www.tntsports.co.uk"),
         )),
-        Group("IT", "Italy", listOf(
+        Group("IT", "Italie", listOf(
             s("NOW", "https://www.nowtv.it"), s("Mediaset Infinity", "https://mediasetinfinity.mediaset.it"),
             s("RaiPlay", "https://www.raiplay.it"), s("TIMVISION", "https://www.timvision.it"),
             s("discovery+", "https://www.discoveryplus.com/it"), s("La7", "https://www.la7.it"),
@@ -105,17 +105,17 @@ object Sites {
             s("TF1+", "https://www.tf1.fr"), s("M6+", "https://www.m6.fr"), s("ARTE", "https://www.arte.tv"),
             s("Molotov", "https://www.molotov.tv"), s("beIN SPORTS", "https://connect.beinsports.com"),
         )),
-        Group("DE", "Germany & Austria", listOf(
+        Group("DE", "Allemagne et Autriche", listOf(
             s("ARD Mediathek", "https://www.ardmediathek.de"), s("ZDF", "https://www.zdf.de"),
             s("Joyn", "https://www.joyn.de"), s("RTL+", "https://plus.rtl.de"), s("WOW", "https://www.wowtv.de"),
             s("MagentaTV", "https://web.magentatv.de"), s("ORF ON", "https://on.orf.at"),
         )),
-        Group("ES", "Spain", listOf(
+        Group("ES", "Espagne", listOf(
             s("RTVE Play", "https://www.rtve.es/play"), s("Atresplayer", "https://www.atresplayer.com"),
             s("Mitele", "https://www.mitele.es"), s("Movistar Plus+", "https://ver.movistarplus.es"),
             s("Filmin", "https://www.filmin.es"),
         )),
-        Group("NL", "Netherlands & Belgium", listOf(
+        Group("NL", "Pays-Bas et Belgique", listOf(
             s("NPO Start", "https://npo.nl/start"), s("Videoland", "https://www.videoland.com"),
             s("VRT MAX", "https://www.vrt.be/vrtmax"), s("RTBF Auvio", "https://auvio.rtbf.be"),
         )),

@@ -142,7 +142,11 @@ object CarController {
     }
 
     /** From the phone's "On car" button. */
+    /** Set by the car's native menu: opens a page in a player screen (from the phone or Share › mg3Yaz). */
+    var openRequest: ((String, Boolean) -> Unit)? = null
+
     fun openFromPhone(url: String, desktop: Boolean): Boolean {
+        openRequest?.let { Net.main.post { it(url, desktop) }; return true }
         val u = ui ?: return false
         u.open(url, desktop)
         return true

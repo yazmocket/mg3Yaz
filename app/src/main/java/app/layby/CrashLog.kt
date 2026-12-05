@@ -51,13 +51,13 @@ object CrashLog {
         f.delete()
         val tv = TextView(a).apply { setText(text.take(6000)); textSize = 11f; setTextIsSelectable(true); setPadding(40, 20, 40, 20) }
         AlertDialog.Builder(a)
-            .setTitle("mg3Yaz closed last time")
+            .setTitle("mg3Yaz s'est fermée la dernière fois")
             .setMessage(null)
             .setView(ScrollView(a).apply { addView(tv) })
-            .setPositiveButton("Copy error") { _, _ ->
+            .setPositiveButton("Copier l'erreur") { _, _ ->
                 a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("mg3Yaz error", text))
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton("Fermer", null)
             .show()
     }
 }

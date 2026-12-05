@@ -67,7 +67,7 @@ class CarHubSession : Session() {
         CarController.startSpeedWatch()
         speed.start()
         FixedSpot.start(carContext)
-        return MenuScreen(carContext)
+        return MenuScreen(carContext).apply { marker = MenuScreen.MENU }
     }
 }
 
@@ -100,6 +100,26 @@ private fun badge(text: String, color: Int): Bitmap {
 /** Home of mg3Yaz on the car: a native Android Auto grid that fits any screen. */
 class MenuScreen(carContext: CarContext) : Screen(carContext) {
     private val logos = HashMap<String, Bitmap>()
+
+    init {
+        // "Envoyer" on the phone, or Share › mg3Yaz: open the page in a player screen on top of the menu.
+        CarController.openRequest = { url, desktop -> openUrl(url, desktop) }
+        CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; Net.main.post { openUrl(u, d) } }
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) { CarController.openRequest = null }
+        })
+    }
+
+    private fun openUrl(url: String, desktop: Boolean) {
+        val site = Sites.forUrl(carContext, url)?.copy(url = url, desktop = desktop)
+            ?: Site(Site.baseHost(url), url, desktop, 0xFF2A2D3A.toInt(), "")
+        val top = screenManager.top
+        if (top is PlayerScreen && top.isWeb) { CarController.run { it.open(site) }; return } // already on a page: just load it there
+        screenManager.popTo(MENU)
+        screenManager.push(PlayerScreen(carContext, PlayerScreen.Kind.WEB, site))
+    }
+
+    companion object { const val MENU = "menu" }
 
     override fun onGetTemplate(): Template {
         val items = ItemList.Builder()
@@ -141,6 +161,7 @@ class MenuScreen(carContext: CarContext) : Screen(carContext) {
  */
 class PlayerScreen(carContext: CarContext, private val kind: Kind, private val site: Site?) : Screen(carContext) {
     enum class Kind { WEB, DEEZER, DASHBOARD }
+    val isWeb get() = kind == Kind.WEB
 
     init {
         CarController.openKeyboard = { screenManager.push(TypeScreen(carContext)) }
@@ -155,7 +176,8 @@ class PlayerScreen(carContext: CarContext, private val kind: Kind, private val s
             override fun handleOnBackPressed() = goBack()
         })
         lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(owner: LifecycleOwner) { CarController.leaveAll() }
+            // Stop what played here, unless another player screen has already taken over the surface.
+            override fun onDestroy(owner: LifecycleOwner) { if (screenManager.top !is PlayerScreen) CarController.leaveAll() }
         })
     }
 
