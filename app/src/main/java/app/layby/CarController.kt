@@ -75,6 +75,8 @@ object CarController {
                 val p = CarPresentation(context.applicationContext, created.display)
                 p.show()
                 presentation = p
+                p.uiOrNull?.let { u -> pending?.invoke(u) }
+                pending = null
             } catch (e: Exception) {
                 Log.e(TAG, "Could not show on car screen", e)
             }
@@ -107,6 +109,17 @@ object CarController {
     }
 
     // ---------- actions ----------
+
+    /** What the native menu asked for, run as soon as the car-screen view exists. */
+    private var pending: ((CarUi) -> Unit)? = null
+
+    fun run(action: (CarUi) -> Unit) {
+        val u = ui
+        if (u != null) { pending = null; action(u) } else pending = action
+    }
+
+    fun webBack(): Boolean = ui?.webBack() ?: false
+    fun leaveAll() { pending = null; ui?.leaveAll() }
 
     fun home() = ui?.showHome()
     fun back() = ui?.back()

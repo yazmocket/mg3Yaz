@@ -32,10 +32,11 @@ object NowPlaying {
 
     fun manager(c: Context): MediaSessionManager = c.getSystemService(MediaSessionManager::class.java)
 
-    /** Spotify's player if it's running; otherwise whichever app is playing music right now. */
+    /** Deezer's player if it's running (mg3Yaz), then Spotify, otherwise whichever app is playing music right now. */
     fun controller(c: Context): MediaController? = try {
         val all = manager(c).getActiveSessions(component(c))
-        all.firstOrNull { it.packageName == SPOTIFY }
+        all.firstOrNull { it.packageName == Deezer.PKG }
+            ?: all.firstOrNull { it.packageName == SPOTIFY }
             ?: all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
     } catch (e: SecurityException) { null }
 

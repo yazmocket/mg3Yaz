@@ -75,6 +75,12 @@ class MainActivity : AppCompatActivity() {
         val u = ui
         list.addView(u.title("mg3Yaz", "Sign in once here: the car uses the same sign-ins."))
 
+        // mg3Yaz: Deezer, screensaver, home buttons
+        val mg = u.card()
+        u.addRow(mg, u.row(u.icon(emoji = "⚙️", bg = 0xFFFF9A3C.toInt()), "Réglages mg3Yaz", "Deezer paroles, économiseur, Maison (Tuya / Home Assistant)",
+            { startActivity(Intent(this, Mg3SettingsActivity::class.java)) }, u.chevron()))
+        list.addView(mg, u.lp(4))
+
         // A new version is out
         Updates.available(this)?.let { up ->
             val card = u.card()

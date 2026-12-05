@@ -1,0 +1,201 @@
+package app.layby
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+
+/** Phone settings for mg3Yaz's own car screens: Deezer, screensaver, home buttons. */
+class Mg3SettingsActivity : AppCompatActivity() {
+    private lateinit var ui: PhoneUi
+    private lateinit var list: LinearLayout
+
+    private val pickWall = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            Prefs.sp(this).edit().putString("dash_wall", uri.toString()).apply()
+            toast("Fond d'écran enregistré")
+            render()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title = "Réglages mg3Yaz"
+        ui = PhoneUi(this)
+        list = ui.page()
+    }
+
+    override fun onResume() { super.onResume(); render() }
+
+    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+
+    private fun hasLocation() = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun render() {
+        val u = ui
+        list.removeAllViews()
+        list.addView(u.title("mg3Yaz", "Ce qui s'affiche sur l'écran de la voiture"))
+
+        // Video sites
+        list.addView(u.section("Sites vidéo"))
+        val sites = u.card()
+        u.addRow(sites, u.row(u.icon(emoji = "📺"), "Choisir les sites", Sites.load(this).joinToString(" · ") { it.name }.ifBlank { "Aucun pour l'instant" },
+            { startActivity(Intent(this, ServicesActivity::class.java)) }, u.chevron()))
+        list.addView(sites)
+
+        // Deezer
+        list.addView(u.section("Deezer avec paroles"))
+        val dz = u.card()
+        val access = NowPlaying.hasAccess(this)
+        u.addRow(dz, u.row(u.icon(emoji = "🎵", bg = 0xFFA238FF.toInt()), "Accès aux notifications",
+            if (access) "Activé : mg3Yaz suit ce que joue Deezer" else "À activer pour suivre Deezer et afficher les paroles", null,
+            if (access) u.status("OK", PhoneUi.GREEN) else u.pill("Activer", PhoneUi.BLUE, filled = true) { NowPlaying.openAccessSettings(this) }))
+        if (!Deezer.isInstalled(this)) u.addRow(dz, u.row(null, "Deezer n'est pas installé", "Installe Deezer depuis le Play Store"))
+        list.addView(dz)
+
+        // Screensaver
+        list.addView(u.section("Économiseur"))
+        val sv = u.card()
+        val wall = DashboardView.wallpaper(this)
+        u.addRow(sv, u.row(u.icon(emoji = "🖼️"), "Fond d'écran", if (wall != null) "Ton image" else "Ciel de nuit par défaut", null,
+            u.pill("Choisir", PhoneUi.BLUE) { pickWall.launch(arrayOf("image/*")) },
+            *(if (wall != null) arrayOf(u.pill("Retirer", PhoneUi.MUTED) { Prefs.sp(this).edit().remove("dash_wall").apply(); render() }) else emptyArray())))
+        u.addRow(sv, u.row(u.icon(emoji = "📍"), "Localisation", if (hasLocation()) "Autorisée : météo, boussole et position" else "Pour la météo, la boussole et la position", null,
+            if (hasLocation()) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.BLUE, filled = true) {
+                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
+            }))
+        u.addRow(sv, u.row(u.icon(emoji = "📰"), "Fil d'actualité", DashboardView.feed(this),
+            { ask("Adresse du flux RSS", DashboardView.feed(this), "Vide = franceinfo") { Prefs.sp(this).edit().putString("dash_feed", it.trim()).apply(); render() } }, u.chevron()))
+        list.addView(sv)
+
+        // Home
+        list.addView(u.section("Maison (Home Assistant / Tuya)"))
+        val hm = u.card()
+        u.addRow(hm, u.row(u.icon(emoji = "🏡"), "Home Assistant", if (SmartHome.hasHa(this)) SmartHome.haUrl(this) else "Adresse + jeton longue durée",
+            { editHa() }, u.chevron()))
+        u.addRow(hm, u.row(u.icon(emoji = "🔌"), "Tuya (cloud)", if (SmartHome.hasTuya(this)) "Configuré · maison ${SmartHome.tuyaHome(this)}" else "Access ID, Secret, région, ID de la maison",
+            { editTuya() }, u.chevron()))
+        val favs = SmartHome.favourites(this)
+        u.addRow(hm, u.row(u.icon(emoji = "⭐"), "Boutons sur l'économiseur",
+            if (favs.isEmpty()) "Choisis jusqu'à 6 scènes" else favs.joinToString(" · ") { it.name },
+            { pickFavourites() }, u.chevron()))
+        list.addView(hm)
+        list.addView(u.note("Sur la voiture, la tuile « Maison » montre toutes les scènes. Tuya : seules les scènes « Appuyer pour exécuter » se lancent à distance."))
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        render()
+    }
+
+    // ---------- dialogs ----------
+
+    private fun field(hint: String, value: String, secret: Boolean = false) = EditText(this).apply {
+        this.hint = hint; setText(value); setSingleLine()
+        if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    }
+
+    private fun box(vararg fields: EditText) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0)
+        fields.forEach { addView(it) }
+    }
+
+    private fun ask(title: String, value: String, hint: String, onOk: (String) -> Unit) {
+        val f = field(hint, value)
+        AlertDialog.Builder(this).setTitle(title).setView(FrameLayout(this).apply { addView(box(f)) })
+            .setPositiveButton("OK") { _, _ -> onOk(f.text.toString()) }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    private fun editHa() {
+        val url = field("http://192.168.1.x:8123", SmartHome.haUrl(this))
+        val tok = field("Jeton d'accès longue durée", SmartHome.haToken(this), secret = true)
+        AlertDialog.Builder(this).setTitle("Home Assistant")
+            .setMessage("Jeton : Home Assistant → ton profil → Sécurité → Jetons d'accès longue durée.\nDepuis la voiture, l'adresse doit être joignable (par ex. via Nabu Casa ou un accès distant).")
+            .setView(box(url, tok))
+            .setPositiveButton("Tester et enregistrer") { _, _ ->
+                SmartHome.set(this, "ha_url", url.text.toString())
+                SmartHome.set(this, "ha_token", tok.text.toString())
+                test()
+            }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    private val regions = arrayOf(
+        "Europe" to "https://openapi.tuyaeu.com", "Europe de l'Ouest" to "https://openapi-weaz.tuyaeu.com",
+        "Amérique" to "https://openapi.tuyaus.com", "Chine" to "https://openapi.tuyacn.com", "Inde" to "https://openapi.tuyain.com",
+    )
+
+    private fun editTuya() {
+        val id = field("Access ID / Client ID", SmartHome.tuyaId(this))
+        val sec = field("Access Secret / Client Secret", SmartHome.tuyaSecret(this), secret = true)
+        val home = field("ID de la maison (home_id)", SmartHome.tuyaHome(this))
+        var endpoint = SmartHome.tuyaEndpoint(this)
+        AlertDialog.Builder(this).setTitle("Tuya cloud")
+            .setMessage("Sur platform.tuya.com : crée un projet Cloud, relie ton appli Smart Life / Tuya (Devices → Link App Account) et copie l'Access ID et le Secret. L'ID de la maison est dans Devices → la maison liée.\n\nRégion actuelle : ${regions.firstOrNull { it.second == endpoint }?.first ?: endpoint}")
+            .setView(box(id, sec, home))
+            .setNeutralButton("Région…") { _, _ ->
+                AlertDialog.Builder(this).setTitle("Centre de données")
+                    .setItems(regions.map { it.first }.toTypedArray()) { _, i ->
+                        endpoint = regions[i].second
+                        SmartHome.set(this, "tuya_endpoint", endpoint)
+                        SmartHome.set(this, "tuya_id", id.text.toString()); SmartHome.set(this, "tuya_secret", sec.text.toString()); SmartHome.set(this, "tuya_home", home.text.toString())
+                        editTuya()
+                    }.show()
+            }
+            .setPositiveButton("Tester et enregistrer") { _, _ ->
+                SmartHome.set(this, "tuya_id", id.text.toString())
+                SmartHome.set(this, "tuya_secret", sec.text.toString())
+                SmartHome.set(this, "tuya_home", home.text.toString())
+                test()
+            }
+            .setNegativeButton("Annuler", null).show()
+    }
+
+    private fun test() {
+        render()
+        toast("Test en cours…")
+        Net.io.execute {
+            val r = runCatching { SmartHome.list(this) }
+            Net.main.post {
+                r.onSuccess { toast("✓ ${it.size} scène(s) trouvée(s)") }
+                r.onFailure { AlertDialog.Builder(this).setTitle("Ça ne marche pas encore").setMessage(it.message ?: "Erreur").setPositiveButton("OK", null).show() }
+            }
+        }
+    }
+
+    private fun pickFavourites() {
+        if (!SmartHome.configured(this)) { toast("Configure d'abord Home Assistant ou Tuya"); return }
+        toast("Chargement des scènes…")
+        Net.io.execute {
+            val r = runCatching { SmartHome.list(this) }
+            Net.main.post {
+                val all = r.getOrNull()
+                if (all.isNullOrEmpty()) { toast(r.exceptionOrNull()?.message ?: "Aucune scène trouvée"); return@post }
+                val chosen = SmartHome.favourites(this).map { it.id }.toMutableSet()
+                val checked = all.map { it.id in chosen }.toBooleanArray()
+                AlertDialog.Builder(this).setTitle("Jusqu'à 6 boutons")
+                    .setMultiChoiceItems(all.map { "${it.emoji} ${it.name}" }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
+                    .setPositiveButton("Enregistrer") { _, _ ->
+                        val sel = all.filterIndexed { i, _ -> checked[i] }
+                        if (sel.size > 6) toast("Seules les 6 premières sont gardées")
+                        SmartHome.saveFavourites(this, sel)
+                        render()
+                    }
+                    .setNegativeButton("Annuler", null).show()
+            }
+        }
+    }
+}

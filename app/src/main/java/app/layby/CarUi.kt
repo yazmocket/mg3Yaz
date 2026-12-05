@@ -59,6 +59,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private val books = BooksView(ctx).apply { visibility = GONE }
     private val videos = VideosView(ctx).apply { visibility = GONE }
     private val ship = SpaceshipView(ctx).apply { visibility = GONE }
+    private val deezer = DeezerView(ctx).apply { visibility = GONE }
+    private val dash = DashboardView(ctx).apply { visibility = GONE }
     private val expanded = HashSet<String>()
 
     private var fsCallback: WebChromeClient.CustomViewCallback? = null
@@ -108,7 +110,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         addView(books, content())
         addView(videos, content())
         addView(ship, content())
-        addView(buildSidebar(), FrameLayout.LayoutParams(dp(SIDEBAR_DP), MATCH, Gravity.START))
+        addView(deezer, content())
+        addView(dash, content())
         addView(banner, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
         addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
 
@@ -124,6 +127,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun open(url: String, desktopMode: Boolean) {
         Stats.track(context, "service_open", mapOf("service" to Stats.serviceName(url)))
+        hideDeezer(); hideDashboard()
         exitFullscreen()
         hideMirror()
         hideLyrics()
@@ -190,6 +194,41 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         home.visibility = GONE
         ambient.visibility = GONE
         web.visibility = VISIBLE
+    }
+
+    // ---------- mg3Yaz screens (opened from the native Android Auto menu) ----------
+
+    fun showDeezer() {
+        hideDashboard()
+        web.evaluateJavascript(Js.PAUSE_ALL, null)
+        home.visibility = GONE; ambient.visibility = GONE
+        deezer.visibility = VISIBLE
+        deezer.start()
+    }
+
+    fun hideDeezer() { deezer.stop(); deezer.visibility = GONE }
+
+    fun showDashboard() {
+        hideDeezer()
+        home.visibility = GONE; ambient.visibility = GONE
+        dash.visibility = VISIBLE
+        dash.start()
+    }
+
+    fun hideDashboard() { dash.stop(); dash.visibility = GONE }
+
+    /** Back inside a web page: leaves full screen, then goes back in the page's history. False when there's nothing left. */
+    fun webBack(): Boolean {
+        if (fullscreen.visibility == VISIBLE) { exitFullscreen(); return true }
+        if (web.visibility == VISIBLE && web.canGoBack()) { web.goBack(); return true }
+        return false
+    }
+
+    /** Leaving a screen from the native menu: stop what played there. */
+    fun leaveAll() {
+        hideDeezer(); hideDashboard()
+        exitFullscreen()
+        web.evaluateJavascript(Js.PAUSE_ALL, null)
     }
 
     fun back() {
@@ -903,7 +942,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     companion object {
         private const val BG = 0xFF101018.toInt()
-        private const val SIDEBAR_DP = 76
+        private const val SIDEBAR_DP = 0 // mg3Yaz: menus are native Android Auto screens now, no sidebar
         private const val WEB_BAR_DP = 52
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
