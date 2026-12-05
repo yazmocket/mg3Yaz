@@ -1,3 +1,5 @@
+> **mg3Yaz** — version perso de Layby : image cachée en roulant ; si la voiture ne donne pas sa vitesse, bouton « P » (marche seulement à l'arrêt) pour 2 min d'image. APK : onglet *Releases*. Appli tablette passagers : dossier `voyage-tv/`.
+
 <p align="center"><img src="docs/logo.svg" width="140" alt="Layby logo: a little drive-in movie screen behind a striped kerb"></p>
 
 <h1 align="center">Layby</h1>

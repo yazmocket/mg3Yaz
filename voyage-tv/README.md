@@ -9,6 +9,6 @@ Appli Android pour la tablette des passagers : vidéos téléchargées sur la ta
 Aucune chaîne n'est fournie.
 
 ## Obtenir l'APK
-Chaque envoi sur `main` compile l'appli avec GitHub Actions et publie `VoyageTV.apk` sur la page **Releases**.
+Chaque modification de ce dossier sur `main` compile l'appli avec GitHub Actions et publie `VoyageTV.apk` sur la page **Releases**.
 
 Licence MIT.
