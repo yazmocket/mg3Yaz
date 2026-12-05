@@ -10,12 +10,12 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 
 /**
- * Optional (off by default, switched on in Réglages mg3Yaz): the phone's GPS speed, used only when the car
+ * On by default (can be switched off in Réglages mg3Yaz): the phone's GPS speed, used only when the car
  * doesn't share its own speed. Stopped → the picture shows; moving → it hides. No GPS fix → stays hidden.
  */
 class GpsSpeed(private val c: Context) {
     companion object {
-        fun isOn(c: Context) = Prefs.sp(c).getBoolean("gps_speed", false)
+        fun isOn(c: Context) = Prefs.sp(c).getBoolean("gps_speed", true)
         fun setOn(c: Context, on: Boolean) = Prefs.sp(c).edit().putBoolean("gps_speed", on).apply()
     }
 

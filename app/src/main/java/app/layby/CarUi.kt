@@ -347,9 +347,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun setParkedInfo(speedUnknown: Boolean, secondsLeft: Int) {
         parkedHint.visibility = if (speedUnknown) VISIBLE else GONE
         val wait = FixedSpot.secondsToWait()
-        parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas · ou « P » (à l'arrêt)".format(wait / 60, wait % 60)
-            else if (FixedSpot.running && wait < 0) "Poste fixe : position du téléphone en attente… · ou « P » (à l'arrêt)"
-            else "La voiture ne donne pas sa vitesse. Sur le téléphone : Réglages mg3Yaz → Vitesse. En attendant, garé : « P » en haut à droite (2 min)"
+        parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas".format(wait / 60, wait % 60)
+            else if (FixedSpot.running && wait < 0) "Poste fixe : position du téléphone en attente…"
+            else "Vitesse inconnue (pas de GPS ?) : le son continue. Sur le téléphone : Réglages mg3Yaz → autorise la localisation « Toujours »"
         if (parkedTimer.parent == null) addView(parkedTimer, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
         if (speedUnknown && secondsLeft > 0) {
             parkedTimer.text = "Image encore %d:%02d · « P » pour prolonger (à l'arrêt)".format(secondsLeft / 60, secondsLeft % 60)
@@ -395,7 +395,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
                 textSize = 12f; setTextColor(0xFF888888.toInt()); gravity = Gravity.CENTER
             })
             addView(parkedHint.apply {
-                text = "Garé ? Appuie sur « P » en haut à droite : l'image s'affiche 2 min (seulement à l'arrêt)"
+                text = ""
                 textSize = 13f; setTextColor(0xFFF2A93B.toInt()); gravity = Gravity.CENTER
                 setPadding(dp(24), dp(6), dp(24), 0); visibility = GONE
             })

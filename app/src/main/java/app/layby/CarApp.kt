@@ -157,7 +157,7 @@ class MenuScreen(carContext: CarContext) : Screen(carContext) {
 
 /**
  * Shows the drawing surface: a web player, Deezer with lyrics, or the screensaver. Buttons: back (also the
- * car's own back), full screen, keyboard, and "P", which Android Auto only runs while the car is parked.
+ * car's own back), play/pause (works while driving: the sound keeps playing), full screen, keyboard.
  */
 class PlayerScreen(carContext: CarContext, private val kind: Kind, private val site: Site?) : Screen(carContext) {
     enum class Kind { WEB, DEEZER, DASHBOARD }
@@ -194,26 +194,18 @@ class PlayerScreen(carContext: CarContext, private val kind: Kind, private val s
     override fun onGetTemplate(): Template {
         fun act(res: Int, onClick: () -> Unit) =
             Action.Builder().setIcon(carIcon(carContext, res)).setOnClickListener { onClick() }.build()
-        // "P": Android Auto only runs it while the car is parked (otherwise it shows its own message).
-        // For cars that don't share their speed (like the Kia), it shows the picture for 2 minutes.
-        val parked = Action.Builder().setTitle("P")
-            .setOnClickListener(ParkedOnlyOnClickListener.create { CarController.confirmParked() })
-            .build()
         val playPause = Action.Builder().setTitle("⏯").setOnClickListener { CarController.playPause() }.build()
-        // "P" only when the car (and the optional phone GPS) give no speed; otherwise stopping is enough.
-        val needP = !CarController.speedKnown
         val strip = ActionStrip.Builder().addAction(act(R.drawable.ic_back) { goBack() })
         when (kind) {
             Kind.WEB -> {
                 strip.addAction(playPause)   // works while driving too: the sound keeps playing
                 strip.addAction(act(R.drawable.ic_fullscreen) { CarController.toggleFill() })
-                strip.addAction(if (needP) parked else act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
+                strip.addAction(act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
             }
             Kind.DASHBOARD -> {
                 strip.addAction(Action.Builder().setTitle("Maison").setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
-                if (needP) strip.addAction(parked)
             }
-            Kind.DEEZER -> if (needP) strip.addAction(parked)
+            Kind.DEEZER -> strip.addAction(playPause)
         }
         return NavigationTemplate.Builder()
             .setActionStrip(strip.build())
