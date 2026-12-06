@@ -260,6 +260,12 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     }
 
     fun showDashboard() = showHomeMosaic()
+
+    /** Insets (pixels) of the part Android Auto keeps clear: the mosaic lays itself out inside it. */
+    fun setSafeArea(left: Int, top: Int, right: Int, bottom: Int) {
+        dash.setInsets(left, top, right, bottom)
+        deezer.setPadding(left, top, right, bottom)
+    }
     fun hideDashboard() {}
 
     /** Back: leave full screen, then go back in the page, then return to the mosaic. False when already home. */

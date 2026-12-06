@@ -78,6 +78,9 @@ class SurfaceRelay(private val ctx: CarContext) : SurfaceCallback {
     override fun onClick(x: Float, y: Float) = CarController.onClick(x, y)
     override fun onScroll(distanceX: Float, distanceY: Float) = CarController.onScroll(distanceX, distanceY)
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) = CarController.onScale(scaleFactor)
+    // The part of the screen Android Auto leaves free (not under its buttons or the media card on wide screens).
+    override fun onStableAreaChanged(stableArea: android.graphics.Rect) = CarController.setSafeArea(stableArea, stable = true)
+    override fun onVisibleAreaChanged(visibleArea: android.graphics.Rect) = CarController.setSafeArea(visibleArea, stable = false)
 }
 
 private fun carIcon(c: CarContext, res: Int) = CarIcon.Builder(IconCompat.createWithResource(c, res)).build()

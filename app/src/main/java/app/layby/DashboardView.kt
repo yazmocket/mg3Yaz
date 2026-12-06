@@ -59,7 +59,11 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
     }
 
-    private val wall = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    // Your photo, whole and in proportion (never cut), over a blurred, darkened copy that fills the edges.
+    private val wallFill = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.55f }
+    private val wall = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+    private val safe = FrameLayout(ctx)
+    private lateinit var content: LinearLayout
     private val shade = View(ctx)
     private val date = label(20f, MOON)
     private val weatherIcon = label(38f)
@@ -109,12 +113,15 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     init {
         setBackgroundColor(0xFF070912.toInt())
-        addView(wall, LayoutParams(MATCH, MATCH))
+        addView(wallFill, LayoutParams(MATCH, MATCH))
+        addView(safe, LayoutParams(MATCH, MATCH))
+        safe.addView(wall, LayoutParams(MATCH, MATCH))
         addView(shade, LayoutParams(MATCH, MATCH))
         shade.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(0x66000000, 0x11000000, 0xCC000000.toInt()))
 
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(22), dp(28), dp(18)) }
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(16), dp(24), dp(14)) }
+        content = root
         addView(root, LayoutParams(MATCH, MATCH))
 
         // Top: clock + date on the left, weather on the right
@@ -196,6 +203,16 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
     }
 
+    /** Keep everything inside the part Android Auto leaves free (its buttons and media card cover the rest). */
+    fun setInsets(left: Int, top: Int, right: Int, bottom: Int) {
+        content.setPadding(left + dp(20), top + dp(12), right + dp(20), bottom + dp(12))
+        safe.setPadding(left, top, right, bottom)
+        val lp = status.layoutParams as LayoutParams
+        lp.topMargin = top + dp(8); lp.leftMargin = left; lp.rightMargin = right
+        status.layoutParams = lp
+        post { buildTiles() }
+    }
+
     // ---------- lifecycle ----------
 
     fun start() {
@@ -239,7 +256,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     // ---------- wallpaper ----------
 
     private fun loadWallpaper() {
-        val uri = wallpaper(context) ?: run { wall.setImageBitmap(null); wall.background = nightSky(); return }
+        val uri = wallpaper(context) ?: run { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f; return }
         Net.io.execute {
             val bmp = try {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -248,7 +265,12 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 while (o.outWidth / (s * 2) >= 1920 || o.outHeight / (s * 2) >= 1080) s *= 2
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }
             } catch (_: Exception) { null }
-            post { if (bmp != null) wall.setImageBitmap(bmp) else wall.background = nightSky() }
+            // A tiny copy, stretched: a cheap, soft blur for the edges.
+            val blur = bmp?.let { try { android.graphics.Bitmap.createScaledBitmap(it, 32, (32f * it.height / it.width).toInt().coerceAtLeast(8), true) } catch (_: Exception) { null } }
+            post {
+                if (bmp != null) { wall.setImageBitmap(bmp); wallFill.background = null; wallFill.alpha = 0.55f; wallFill.setImageBitmap(blur) }
+                else { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f }
+            }
         }
     }
 
@@ -261,8 +283,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     /** Tiles: your services, Deezer, then your home scenes. Their size follows the screen's height. */
     fun buildTiles() {
         tiles.removeAllViews()
-        val h = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels)
-        val tileH = (h * 0.24f).toInt().coerceIn(dp(84), dp(150))
+        val h = ((height - content.paddingTop - content.paddingBottom).takeIf { height > 0 && it > 0 } ?: resources.displayMetrics.heightPixels)
+        val tileH = (h * 0.22f).toInt().coerceIn(dp(64), dp(140))
         val tileW = (tileH * 1.35f).toInt()
         fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, click: (View) -> Unit) {
             val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(14), dp(14), dp(14)) }
@@ -452,9 +474,13 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    private fun clean(s: String) = s.replace("<![CDATA[", "").replace("]]>", "")
-        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#039;", "'").replace("&apos;", "'")
-        .replace("&lt;", "<").replace("&gt;", ">").replace(Regex("<[^>]+>"), "").trim()
+    private fun clean(s: String): String {
+        val raw = s.replace("<![CDATA[", "").replace("]]>", "")
+        // Twice: some feeds encode the entities themselves (&amp;#xE9;).
+        var t = android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+        if (t.contains("&#") || t.contains("&amp;")) t = android.text.Html.fromHtml(t, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+        return t.replace('\u00A0', ' ').trim()
+    }
 
     private fun nextHeadline() {
         headlineIndex = (headlineIndex + 1) % headlines.size

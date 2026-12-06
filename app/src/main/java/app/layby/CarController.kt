@@ -84,7 +84,26 @@ object CarController {
         w = container.width; h = container.height; dpi = newDpi
         anchorX = w / 2f; anchorY = h / 2f
         applyDriving()
+        pushSafeArea()
         CarMedia.start(context) // steering-wheel buttons for what plays on the car screen
+    }
+
+    // ---------- the free part of the screen ----------
+
+    private val stableArea = android.graphics.Rect()
+    private val visibleArea = android.graphics.Rect()
+
+    /** Android Auto tells which part of the surface stays clear of its own buttons and cards. */
+    fun setSafeArea(r: android.graphics.Rect, stable: Boolean) {
+        (if (stable) stableArea else visibleArea).set(r)
+        pushSafeArea()
+    }
+
+    private fun pushSafeArea() {
+        // The stable area doesn't move when Android Auto's buttons fade in and out: the layout stays still.
+        val r = if (!stableArea.isEmpty) stableArea else visibleArea
+        if (r.isEmpty || w <= 0 || h <= 0) return
+        ui?.setSafeArea(r.left.coerceAtLeast(0), r.top.coerceAtLeast(0), (w - r.right).coerceAtLeast(0), (h - r.bottom).coerceAtLeast(0))
     }
 
     fun detachSurface() {
