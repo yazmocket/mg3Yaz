@@ -266,7 +266,7 @@ class CarSpeed(private val carContext: CarContext) {
     private var energyListener: OnCarDataAvailableListener<EnergyLevel>? = null
 
     fun start() = startSpeedWithPermission()
-    fun stop() { stopSpeed(); gps.stop() }
+    fun stop() = stopSpeed()
 
     private fun startSpeedWithPermission() {
         val perm = "com.google.android.gms.permission.CAR_SPEED"
@@ -282,10 +282,7 @@ class CarSpeed(private val carContext: CarContext) {
             }
         } catch (e: Exception) { CarController.setSpeed(null) }
         if (extra.all(::has)) startCarInfo()
-        gps.start()
     }
-
-    private val gps = GpsSpeed(carContext)
 
     private fun startSpeed() {
         try {

@@ -349,7 +349,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         val wait = FixedSpot.secondsToWait()
         parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas".format(wait / 60, wait % 60)
             else if (FixedSpot.running && wait < 0) "Poste fixe : position du téléphone en attente…"
-            else "Vitesse inconnue (pas de GPS ?) : le son continue. Sur le téléphone : Réglages mg3Yaz → autorise la localisation « Toujours »"
+            else "La voiture ne donne pas sa vitesse : le son continue. Sur le téléphone : Réglages mg3Yaz → Vitesse de la voiture → Autoriser"
         if (parkedTimer.parent == null) addView(parkedTimer, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
         if (speedUnknown && secondsLeft > 0) {
             parkedTimer.text = "Image encore %d:%02d · « P » pour prolonger (à l'arrêt)".format(secondsLeft / 60, secondsLeft % 60)
