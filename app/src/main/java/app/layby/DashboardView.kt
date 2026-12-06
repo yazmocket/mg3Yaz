@@ -284,8 +284,14 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     fun buildTiles() {
         tiles.removeAllViews()
         val h = ((height - content.paddingTop - content.paddingBottom).takeIf { height > 0 && it > 0 } ?: resources.displayMetrics.heightPixels)
-        val tileH = (h * 0.22f).toInt().coerceIn(dp(64), dp(140))
-        val tileW = (tileH * 1.35f).toInt()
+        var tileH = (h * 0.22f).toInt().coerceIn(dp(64), dp(140))
+        var tileW = (tileH * 1.35f).toInt()
+        // The whole row fits beside Android Auto's media card: smaller tiles rather than one cut in half.
+        val gap = dp(14)
+        val freeW = (if (width > 0) width else resources.displayMetrics.widthPixels) - content.paddingLeft - content.paddingRight
+        val count = Sites.load(context).size + 1 + SmartHome.favourites(context).size
+        val fitW = (freeW - gap * (count - 1)) / count.coerceAtLeast(1)
+        if (fitW in dp(72) until tileW) { tileW = fitW; tileH = (tileW / 1.35f).toInt() }
         fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, click: (View) -> Unit) {
             val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(14), dp(14), dp(14)) }
             val big = label(34f).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
@@ -305,7 +311,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 }, LinearLayout.LayoutParams(tileW, WRAP))
                 setOnClickListener { v -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start(); click(v) }
             }
-            tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = dp(14) })
+            tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = gap })
         }
         Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
         tile("Deezer", 0xFFA238FF.toInt(), null, "🎵") { onDeezer?.invoke() }
@@ -322,7 +328,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (h > 0 && h != oldh) post { buildTiles() }
+        if ((h > 0 && h != oldh) || w != oldw) post { buildTiles() }
     }
 
     // ---------- status and now playing ----------
