@@ -127,7 +127,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     fun open(url: String, desktopMode: Boolean) {
         Stats.track(context, "service_open", mapOf("service" to Stats.serviceName(url)))
-        hideDeezer(); hideDashboard()
+        hideDeezer()
+        onHome = false
         exitFullscreen()
         hideMirror()
         hideLyrics()
@@ -140,6 +141,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         WebSetup.setDesktop(web, desktop)
         WebSetup.load(web, url)
         showWeb()
+        refreshLayers()
     }
 
     fun open(site: Site) = open(site.url, site.desktop)
@@ -196,40 +198,103 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         web.visibility = VISIBLE
     }
 
-    // ---------- mg3Yaz screens (opened from the native Android Auto menu) ----------
+    // ---------- mg3Yaz: the mosaic home, video when stopped, sound only while driving ----------
 
-    fun showDeezer() {
-        hideDashboard()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
-        home.visibility = GONE; ambient.visibility = GONE
-        deezer.visibility = VISIBLE
-        deezer.start()
-    }
+    /** True while the mosaic home is what you chose to see (otherwise a page or Deezer is in front). */
+    private var onHome = true
 
-    fun hideDeezer() { deezer.stop(); deezer.visibility = GONE }
-
-    fun showDashboard() {
-        hideDeezer()
-        home.visibility = GONE; ambient.visibility = GONE
+    init {
+        dash.onOpenSite = { site -> open(site) }
+        dash.onDeezer = { showDeezer() }
+        dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
+        dash.onPlayPause = { if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->
+            if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play() } }
+        dash.onNext = { if (web.url != null) mediaSkip(forward = true) else NowPlaying.controller(context)?.transportControls?.skipToNext() }
         dash.visibility = VISIBLE
         dash.start()
-        setDriving(isDriving)
+        post { post(nowPoll) }   // nowPoll is declared further down
     }
 
-    fun hideDashboard() { dash.stop(); dash.visibility = GONE; setDriving(isDriving) }
+    /**
+     * Which layer is in front. The mosaic shows when you chose it, and always while driving (with the page or
+     * Deezer playing underneath: sound only). Stopped again → the page or Deezer comes back by itself.
+     */
+    private fun refreshLayers() {
+        cover.visibility = GONE   // no black cover any more: the mosaic is the driving screen
+        val showDash = onHome || isDriving
+        dash.visibility = if (showDash) VISIBLE else GONE
+        if (showDash) dash.bringToFront()
+        deezer.visibility = if (!onHome && deezerOpen && !isDriving) VISIBLE else GONE
+        if (deezer.visibility == VISIBLE) deezer.start() else deezer.stop()
+        dash.setDriving(isDriving)
+        dash.setStatus(when {
+            speedUnknownNow -> "La voiture ne donne pas sa vitesse : son seul"
+            isDriving -> "En route : son seul"
+            else -> null
+        })
+        banner.bringToFront()
+    }
+
+    private var speedUnknownNow = false
+
+    private var deezerOpen = false
+
+    fun showDeezer() {
+        web.evaluateJavascript(Js.PAUSE_ALL, null)
+        exitFullscreen()
+        home.visibility = GONE; ambient.visibility = GONE
+        onHome = false; deezerOpen = true
+        if (NowPlaying.controller(context) == null) Deezer.play(context)
+        refreshLayers()
+    }
+
+    fun hideDeezer() { deezerOpen = false; deezer.stop(); deezer.visibility = GONE }
+
+    /** The mosaic home (what plays keeps playing). */
+    fun showHomeMosaic() {
+        exitFullscreen()
+        onHome = true
+        dash.start()
+        dash.buildTiles()
+        refreshLayers()
+    }
+
+    fun showDashboard() = showHomeMosaic()
+    fun hideDashboard() {}
+
+    /** Back: leave full screen, then go back in the page, then return to the mosaic. False when already home. */
+    fun backInside(): Boolean {
+        if (onHome) return false
+        if (webBack()) return true
+        showHomeMosaic()
+        return true
+    }
 
     /** Back inside a web page: leaves full screen, then goes back in the page's history. False when there's nothing left. */
     fun webBack(): Boolean {
         if (fullscreen.visibility == VISIBLE) { exitFullscreen(); return true }
-        if (web.visibility == VISIBLE && web.canGoBack()) { web.goBack(); return true }
+        if (!onHome && !deezerOpen && web.visibility == VISIBLE && web.canGoBack()) { web.goBack(); return true }
         return false
     }
 
-    /** Leaving a screen from the native menu: stop what played there. */
-    fun leaveAll() {
-        hideDeezer(); hideDashboard()
-        exitFullscreen()
-        web.evaluateJavascript(Js.PAUSE_ALL, null)
+    fun leaveAll() {}
+
+    /** Shows what plays on the mosaic's "now playing" bar. */
+    private val nowPoll = object : Runnable {
+        override fun run() {
+            if (!isAttachedToWindow) return
+            if (dash.visibility == VISIBLE) {
+                if (web.url != null && !deezerOpen) {
+                    mediaStatus { playing, title -> dash.setNowPlaying(if (playing || web.url != null) (webBarTitle.text?.toString()?.ifBlank { null } ?: title) else "", playing, video = true) }
+                } else {
+                    val c = if (NowPlaying.hasAccess(context)) NowPlaying.controller(context) else null
+                    val m = c?.metadata
+                    val t = listOfNotNull(m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)).joinToString(" · ")
+                    dash.setNowPlaying(t, c?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING, video = deezerOpen)
+                }
+            }
+            postDelayed(this, 1500)
+        }
     }
 
     fun back() {
@@ -336,15 +401,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         nowPlaying.text = web.title?.takeIf { web.url != null } ?: ""
         // Spaceship mode turns into a calm drive view (speed, heading, odometer, fuel…) instead of being covered.
         ship.setDriving(driving)
-        // The mg3Yaz screensaver stays on while driving (clock, weather, compass, place); only its news hides.
-        dash.setDriving(driving)
-        cover.visibility = if (driving && ship.visibility != VISIBLE && dash.visibility != VISIBLE) VISIBLE else GONE
+        refreshLayers()
     }
 
     private var bannerShown = false
 
     /** Car without speed: hint on the cover, and a countdown while the picture is shown after "P". */
     fun setParkedInfo(speedUnknown: Boolean, secondsLeft: Int) {
+        if (speedUnknown != speedUnknownNow) { speedUnknownNow = speedUnknown; refreshLayers() }
         parkedHint.visibility = if (speedUnknown) VISIBLE else GONE
         val wait = FixedSpot.secondsToWait()
         parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas".format(wait / 60, wait % 60)
@@ -854,6 +918,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         super.onAttachedToWindow()
         if (mirrorListener !in Mirror.listeners) Mirror.listeners.add(mirrorListener)
         if (lyrics.visibility == VISIBLE) lyrics.start()
+        dash.start()
+        removeCallbacks(nowPoll); post(nowPoll)
         // A link shared from the phone before mg3Yaz was on the car.
         CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; post { open(u, d) } }
     }

@@ -119,10 +119,12 @@ object CarController {
     }
 
     fun webBack(): Boolean = ui?.webBack() ?: false
+    fun backInside(): Boolean = ui?.backInside() ?: false
+    fun home() { ui?.showHomeMosaic() }
     fun leaveAll() { pending = null; ui?.leaveAll() }
     fun playPause() = ui?.mediaPlayPause(null)
 
-    fun home() = ui?.showHome()
+
     fun back() = ui?.back()
     fun toggleFill() = ui?.toggleFill()
     fun typeText(text: String) = ui?.typeText(text)

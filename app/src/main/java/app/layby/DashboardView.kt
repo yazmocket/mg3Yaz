@@ -62,17 +62,42 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val wall = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val shade = View(ctx)
     private val date = label(20f, MOON)
-    private val weatherIcon = label(46f)
-    private val weatherTemp = label(40f, bold = true)
+    private val weatherIcon = label(38f)
+    private val weatherTemp = label(32f, bold = true)
     private val weatherText = label(15f, MOON)
-    private val place = label(18f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val coords = label(13f, 0xFFB9BCCB.toInt())
+    private val place = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val coords = label(12f, 0xFFB9BCCB.toInt())
     private val compass = CompassView(ctx)
-    private val heading = label(14f, MOON).apply { gravity = Gravity.CENTER }
+    private val heading = label(12f, MOON).apply { gravity = Gravity.CENTER }
     private val news = label(17f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     private val newsSource = label(11f, ACCENT, bold = true).apply { text = "ACTU" ; letterSpacing = 0.15f }
-    private val scenes = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
     private lateinit var newsBar: View
+
+    // ---- mosaic: app tiles and the "now playing" bar ----
+    /** Set by CarUi: open a service, open Deezer, show the video again (parked). */
+    var onOpenSite: ((Site) -> Unit)? = null
+    var onDeezer: (() -> Unit)? = null
+    var onShowVideo: (() -> Unit)? = null
+    var onPlayPause: (() -> Unit)? = null
+    var onNext: (() -> Unit)? = null
+
+    private val tiles = LinearLayout(ctx).apply { gravity = Gravity.BOTTOM }
+    private val tilesScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tiles) }
+    private val status = label(14f, Color.WHITE, bold = true).apply {
+        background = GradientDrawable().apply { setColor(0xCC000000.toInt()); cornerRadius = dp(16).toFloat() }
+        setPadding(dp(14), dp(6), dp(14), dp(6)); visibility = GONE
+    }
+    private val nowTitle = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val nowSub = label(12f, MOON)
+    private val nowPlay = label(22f).apply { gravity = Gravity.CENTER }
+    private val nowShow = label(14f, Color.BLACK, bold = true).apply {
+        text = "Voir la vidéo"; gravity = Gravity.CENTER
+        background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(18).toFloat() }
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+    }
+    private lateinit var nowBar: LinearLayout
+    private var driving = false
+    private var hasVideo = false
 
     private var headlines: List<String> = emptyList()
     private var headlineIndex = 0
@@ -98,13 +123,20 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             orientation = LinearLayout.VERTICAL
             addView(TextClock(ctx).apply {
                 format24Hour = "HH:mm"; format12Hour = "HH:mm"
-                textSize = 84f; setTextColor(Color.WHITE)
+                textSize = 64f; setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
                 setShadowLayer(14f, 0f, 3f, 0xAA000000.toInt())
                 includeFontPadding = false
             })
             addView(date)
+            addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
+            addView(coords)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(compass, LinearLayout.LayoutParams(dp(76), dp(76)))
+            addView(heading)
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(14) })
         top.addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = glass(); setPadding(dp(18), dp(10), dp(22), dp(10))
@@ -116,35 +148,41 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         })
         root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        root.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))
+        root.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))   // the photo breathes here
 
-        // Middle row: location card + compass
-        val mid = LinearLayout(ctx).apply { gravity = Gravity.BOTTOM }
-        mid.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = glass(); setPadding(dp(18), dp(12), dp(18), dp(12))
-            addView(label(11f, ACCENT, bold = true).apply { text = "📍 POSITION"; letterSpacing = 0.12f })
-            addView(place); addView(coords)
-        }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(14) })
-        mid.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            background = glass(60); setPadding(dp(10), dp(10), dp(10), dp(8))
-            addView(compass, LinearLayout.LayoutParams(dp(108), dp(108)))
-            addView(heading)
-        })
-        root.addView(mid, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        // Home buttons
-        root.addView(scenes, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
-
-        // News ticker
+        // News ticker (hidden while driving)
         newsBar = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = glass(16); setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = glass(16); setPadding(dp(16), dp(8), dp(16), dp(8))
             addView(newsSource, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(12) })
             addView(news, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        root.addView(newsBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        root.addView(newsBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+
+        // Now playing: what plays (sound only while driving), play/pause, next, and "show the video" when parked
+        nowBar = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL; visibility = GONE
+            background = glass(20); setPadding(dp(14), dp(8), dp(10), dp(8))
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(nowTitle); addView(nowSub)
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            fun round(t: TextView, size: Int, click: () -> Unit) = addView(t.apply {
+                background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = dp(size).toFloat() }
+                gravity = Gravity.CENTER; setOnClickListener { click() }
+            }, LinearLayout.LayoutParams(dp(size), dp(size)).apply { leftMargin = dp(10) })
+            round(nowPlay, 52) { onPlayPause?.invoke() }
+            round(label(20f).apply { text = "⏭" }, 52) { onNext?.invoke() }
+            addView(nowShow.apply { setOnClickListener { onShowVideo?.invoke() } }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
+        }
+        root.addView(nowBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+
+        // The mosaic: one row of big tiles (services, Deezer, your home scenes)
+        root.addView(tilesScroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+
+        // Status pill (driving: sound only / speed unknown), centred at the top
+        addView(status, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(10) })
 
         news.text = "Chargement de l'actualité…"
         place.text = "Position…"
@@ -152,7 +190,11 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     }
 
     /** While driving: no reading, so the news ticker hides; the rest stays (one glance is enough). */
-    fun setDriving(driving: Boolean) { newsBar.visibility = if (driving) GONE else VISIBLE }
+    fun setDriving(driving: Boolean) {
+        this.driving = driving
+        newsBar.visibility = if (driving) GONE else VISIBLE
+        nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
+    }
 
     // ---------- lifecycle ----------
 
@@ -160,7 +202,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         if (running) return
         running = true
         loadWallpaper()
-        buildScenes()
+        buildTiles()
         updateDate()
         startLocation()
         loadNews()
@@ -214,34 +256,78 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private fun nightSky() = GradientDrawable(GradientDrawable.Orientation.TL_BR,
         intArrayOf(0xFF1B2247.toInt(), 0xFF0B0F24.toInt(), 0xFF2A1636.toInt()))
 
-    // ---------- home buttons ----------
+    // ---------- mosaic tiles ----------
 
-    private fun buildScenes() {
-        scenes.removeAllViews()
-        val favs = SmartHome.favourites(context)
-        scenes.visibility = if (favs.isEmpty()) GONE else VISIBLE
-        favs.forEach { s ->
-            val b = TextView(context).apply {
-                text = "${s.emoji}  ${s.name}"; textSize = 16f; setTextColor(Color.WHITE)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
-                background = GradientDrawable().apply { setColor(0xB3FF9A3C.toInt()); cornerRadius = dp(18).toFloat() }
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                setOnClickListener { v ->
-                    v.alpha = 0.5f
-                    val label = this
-                    Net.io.execute {
-                        val ok = try { SmartHome.trigger(context, s); true } catch (_: Exception) { false }
-                        post {
-                            v.alpha = 1f
-                            label.text = (if (ok) "✓  " else "✕  ") + s.name
-                            postDelayed({ label.text = "${s.emoji}  ${s.name}" }, 2500)
-                        }
-                    }
+    /** Tiles: your services, Deezer, then your home scenes. Their size follows the screen's height. */
+    fun buildTiles() {
+        tiles.removeAllViews()
+        val h = (height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels)
+        val tileH = (h * 0.24f).toInt().coerceIn(dp(84), dp(150))
+        val tileW = (tileH * 1.35f).toInt()
+        fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, click: (View) -> Unit) {
+            val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(14), dp(14), dp(14)) }
+            val big = label(34f).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
+            val box = FrameLayout(context).apply {
+                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(20).toFloat() }
+                clipToOutline = true
+                addView(big, LayoutParams(MATCH, MATCH))
+                addView(img, LayoutParams(MATCH, MATCH))
+            }
+            if (iconUrl != null) Images.load(iconUrl, img) { big.visibility = GONE }
+            val col = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(box, LinearLayout.LayoutParams(tileW, tileH))
+                addView(label(14f, bold = true).apply {
+                    text = name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+                    setPadding(0, dp(6), 0, 0)
+                }, LinearLayout.LayoutParams(tileW, WRAP))
+                setOnClickListener { v -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start(); click(v) }
+            }
+            tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = dp(14) })
+        }
+        Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
+        tile("Deezer", 0xFFA238FF.toInt(), null, "🎵") { onDeezer?.invoke() }
+        SmartHome.favourites(context).forEach { sc ->
+            tile(sc.name, 0xFF2C3550.toInt(), null, sc.emoji) { v ->
+                v.alpha = 0.5f
+                Net.io.execute {
+                    val ok = try { SmartHome.trigger(context, sc); true } catch (_: Exception) { false }
+                    post { v.alpha = 1f; showStatus(if (ok) "✓ ${sc.name}" else "Échec : ${sc.name}", 2500) }
                 }
             }
-            scenes.addView(b, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (scenes.childCount > 0) leftMargin = dp(10) })
         }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (h > 0 && h != oldh) post { buildTiles() }
+    }
+
+    // ---------- status and now playing ----------
+
+    private var statusText: String? = null
+
+    /** The lasting status (e.g. "Son seul : la voiture roule"), or null. */
+    fun setStatus(text: String?) {
+        statusText = text
+        status.text = text ?: ""
+        status.visibility = if (text.isNullOrBlank()) GONE else VISIBLE
+    }
+
+    /** A short message (e.g. a scene was run), then back to the lasting status. */
+    fun showStatus(text: String, ms: Long) {
+        status.text = text; status.visibility = VISIBLE
+        postDelayed({ setStatus(statusText) }, ms)
+    }
+
+    /** What plays: title (blank = nothing), whether it's playing, whether there's a video to show again. */
+    fun setNowPlaying(title: String, playing: Boolean, video: Boolean) {
+        hasVideo = video
+        nowBar.visibility = if (title.isBlank()) GONE else VISIBLE
+        nowTitle.text = title
+        nowSub.text = if (driving) "Son seul pendant la conduite" else if (video) "À l'arrêt : la vidéo est prête" else ""
+        nowPlay.text = if (playing) "❚❚" else "▶"
+        nowShow.visibility = if (video && !driving) VISIBLE else GONE
     }
 
     // ---------- location, compass, weather ----------

@@ -67,7 +67,7 @@ class CarHubSession : Session() {
         CarController.startSpeedWatch()
         speed.start()
         FixedSpot.start(carContext)
-        return MenuScreen(carContext).apply { marker = MenuScreen.MENU }
+        return MainScreen(carContext)
     }
 }
 
@@ -97,122 +97,53 @@ private fun badge(text: String, color: Int): Bitmap {
     return b
 }
 
-/** Home of mg3Yaz on the car: a native Android Auto grid that fits any screen. */
-class MenuScreen(carContext: CarContext) : Screen(carContext) {
-    private val logos = HashMap<String, Bitmap>()
-
+/**
+ * mg3Yaz on the car: one screen. The mosaic home (photo, clock, weather, compass, news, big tiles) is drawn
+ * on the surface; a tile opens the video when stopped, and only its sound while driving (the mosaic stays).
+ * Buttons: home, play/pause, full screen, keyboard; "sound only" by hand next to the map buttons.
+ */
+class MainScreen(carContext: CarContext) : Screen(carContext) {
     init {
-        // "Envoyer" on the phone, or Share › mg3Yaz: open the page in a player screen on top of the menu.
+        CarController.openKeyboard = { screenManager.push(TypeScreen(carContext)) }
+        // "Envoyer" on the phone, Share › mg3Yaz, or the media card in Android Auto: open it here.
         CarController.openRequest = { url, desktop -> openUrl(url, desktop) }
         CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; Net.main.post { openUrl(u, d) } }
+        CarController.run { it.showHomeMosaic() }
+        carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { CarController.backInside() }
+        })
+        val refresh: () -> Unit = { invalidate() }
+        CarController.speedStateListeners += refresh
         lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(owner: LifecycleOwner) { CarController.openRequest = null }
+            override fun onDestroy(owner: LifecycleOwner) {
+                CarController.speedStateListeners -= refresh
+                CarController.openRequest = null
+            }
         })
     }
 
     private fun openUrl(url: String, desktop: Boolean) {
         val site = Sites.forUrl(carContext, url)?.copy(url = url, desktop = desktop)
             ?: Site(Site.baseHost(url), url, desktop, 0xFF2A2D3A.toInt(), "")
-        val top = screenManager.top
-        if (top is PlayerScreen && top.isWeb) { CarController.run { it.open(site) }; return } // already on a page: just load it there
-        screenManager.popTo(MENU)
-        screenManager.push(PlayerScreen(carContext, PlayerScreen.Kind.WEB, site))
-    }
-
-    companion object { const val MENU = "menu" }
-
-    override fun onGetTemplate(): Template {
-        val items = ItemList.Builder()
-        Sites.load(carContext).forEach { s ->
-            val icon = logos[s.url]?.let { carIcon(it) } ?: run {
-                loadLogo(s)
-                carIcon(badge(s.badge.ifBlank { s.name.take(1) }, s.color))
-            }
-            items.addItem(GridItem.Builder().setTitle(s.name).setImage(icon, GridItem.IMAGE_TYPE_LARGE)
-                .setOnClickListener { screenManager.push(PlayerScreen(carContext, PlayerScreen.Kind.WEB, s)) }.build())
-        }
-        items.addItem(GridItem.Builder().setTitle("Deezer").setText("Paroles")
-            .setImage(carIcon(badge("🎵", 0xFFA238FF.toInt())), GridItem.IMAGE_TYPE_LARGE)
-            .setOnClickListener { screenManager.push(PlayerScreen(carContext, PlayerScreen.Kind.DEEZER, null)) }.build())
-        items.addItem(GridItem.Builder().setTitle("Économiseur")
-            .setImage(carIcon(badge("🌙", 0xFF1B2247.toInt())), GridItem.IMAGE_TYPE_LARGE)
-            .setOnClickListener { screenManager.push(PlayerScreen(carContext, PlayerScreen.Kind.DASHBOARD, null)) }.build())
-        items.addItem(GridItem.Builder().setTitle("Maison")
-            .setImage(carIcon(badge("🏠", 0xFFFF9A3C.toInt())), GridItem.IMAGE_TYPE_LARGE)
-            .setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
-        return GridTemplate.Builder()
-            .setTitle("mg3Yaz")
-            .setHeaderAction(Action.APP_ICON)
-            .setSingleList(items.build())
-            .build()
-    }
-
-    private fun loadLogo(s: Site) {
-        if (logos.containsKey(s.url)) return
-        Images.bitmap(Sites.iconUrl(s)) { bmp ->
-            if (bmp != null && !logos.containsKey(s.url)) { logos[s.url] = bmp; invalidate() }
-        }
-    }
-}
-
-/**
- * Shows the drawing surface: a web player, Deezer with lyrics, or the screensaver. Buttons: back (also the
- * car's own back), play/pause (works while driving: the sound keeps playing), full screen, keyboard.
- */
-class PlayerScreen(carContext: CarContext, private val kind: Kind, private val site: Site?) : Screen(carContext) {
-    enum class Kind { WEB, DEEZER, DASHBOARD }
-    val isWeb get() = kind == Kind.WEB
-
-    init {
-        CarController.openKeyboard = { screenManager.push(TypeScreen(carContext)) }
-        CarController.run { ui ->
-            when (kind) {
-                Kind.WEB -> site?.let { ui.open(it) }
-                Kind.DEEZER -> ui.showDeezer()
-                Kind.DASHBOARD -> ui.showDashboard()
-            }
-        }
-        carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = goBack()
-        })
-        val refresh: () -> Unit = { invalidate() }
-        CarController.speedStateListeners += refresh
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            // Stop what played here, unless another player screen has already taken over the surface.
-            override fun onDestroy(owner: LifecycleOwner) {
-                CarController.speedStateListeners -= refresh
-                if (screenManager.top !is PlayerScreen) CarController.leaveAll()
-            }
-        })
-    }
-
-    private fun goBack() {
-        if (kind == Kind.WEB && CarController.webBack()) return
-        screenManager.pop()
+        CarController.run { it.open(site) }
     }
 
     override fun onGetTemplate(): Template {
         fun act(res: Int, onClick: () -> Unit) =
             Action.Builder().setIcon(carIcon(carContext, res)).setOnClickListener { onClick() }.build()
-        val playPause = Action.Builder().setTitle("⏯").setOnClickListener { CarController.playPause() }.build()
-        val strip = ActionStrip.Builder().addAction(act(R.drawable.ic_back) { goBack() })
-        when (kind) {
-            Kind.WEB -> {
-                strip.addAction(playPause)   // works while driving too: the sound keeps playing
-                strip.addAction(act(R.drawable.ic_fullscreen) { CarController.toggleFill() })
-                strip.addAction(act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
-            }
-            Kind.DASHBOARD -> {
-                strip.addAction(Action.Builder().setTitle("Maison").setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
-            }
-            Kind.DEEZER -> strip.addAction(playPause)
-        }
+        val strip = ActionStrip.Builder()
+            .addAction(act(R.drawable.ic_home) { CarController.home() })
+            .addAction(Action.Builder().setTitle("⏯").setOnClickListener { CarController.playPause() }.build())
+            .addAction(act(R.drawable.ic_fullscreen) { CarController.toggleFill() })
+            .addAction(act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
+            .build()
         return NavigationTemplate.Builder()
-            .setActionStrip(strip.build())
+            .setActionStrip(strip)
             .setMapActionStrip(ActionStrip.Builder()
                 .addAction(Action.Builder()   // "Son seul" by hand (the automatic hiding stays on anyway)
                     .setIcon(carIcon(carContext, if (CarController.manualAudio) R.drawable.ic_show_picture else R.drawable.ic_audio_only))
                     .setOnClickListener { CarController.toggleManualAudio(); invalidate() }.build())
+                .addAction(Action.Builder().setIcon(carIcon(carContext, R.drawable.ic_lightbulb)).setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
                 .addAction(Action.PAN).build())
             .setPanModeListener { }
             .build()
