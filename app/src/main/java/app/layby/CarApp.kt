@@ -149,9 +149,14 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         return NavigationTemplate.Builder()
             .setActionStrip(strip)
             .setMapActionStrip(ActionStrip.Builder()
-                .addAction(Action.Builder()   // "Son seul" by hand (the automatic hiding stays on anyway)
-                    .setIcon(carIcon(carContext, if (CarController.manualAudio) R.drawable.ic_show_picture else R.drawable.ic_audio_only))
-                    .setOnClickListener { CarController.toggleManualAudio(); invalidate() }.build())
+                .addAction(Action.Builder()   // "Vidéo" now when stopped / "Son seul" by hand; the car's speed still decides
+                    .setIcon(carIcon(carContext, if (CarController.pictureHidden) R.drawable.ic_show_picture else R.drawable.ic_audio_only))
+                    .setOnClickListener {
+                        if (CarController.pictureHidden) {
+                            if (!CarController.videoNow()) CarToast.makeText(carContext, "Vidéo seulement à l'arrêt", CarToast.LENGTH_SHORT).show()
+                        } else CarController.toggleManualAudio()
+                        invalidate()
+                    }.build())
                 .addAction(Action.Builder().setIcon(carIcon(carContext, R.drawable.ic_lightbulb)).setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
                 .addAction(Action.PAN).build())
             .setPanModeListener { }
@@ -343,8 +348,9 @@ class CarSpeed(private val carContext: CarContext) {
         try {
             val info = carContext.getCarService(CarHardwareManager::class.java).carInfo
             val l = OnCarDataAvailableListener<Speed> { s ->
-                val v = s.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
-                    ?: s.rawSpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
+                // Raw speed first: the "display" speed is smoothed and took about a minute to drop to zero.
+                val v = s.rawSpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
+                    ?: s.displaySpeedMetersPerSecond.takeIf { it.status == CarValue.STATUS_SUCCESS }?.value
                 CarController.setSpeed(v)
             }
             info.addSpeedListener(ContextCompat.getMainExecutor(carContext), l)

@@ -251,7 +251,7 @@ object CarController {
             // hidden unless confirmed parked ("P"), or the phone hasn't moved for a while ("Poste fixe")
             v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil && !FixedSpot.allowed()
             v > 2.0f -> { driving = true; parkedUntil = 0L }                       // above ~7 km/h
-            v < 0.3f -> driving = false                                            // stopped
+            v < 0.5f -> driving = false                                            // stopped
         }
         if (quiet && before == driving) ui?.setParkedInfo(speedUnknown, parkedSecondsLeft()) else applyDriving()
     }
@@ -260,6 +260,22 @@ object CarController {
     var manualAudio = false
         private set
     fun toggleManualAudio() { manualAudio = !manualAudio; applyDriving() }
+
+    /** True while the picture is hidden (moving, speed unknown, or "son seul" chosen). */
+    val pictureHidden get() = driving || manualAudio
+
+    /**
+     * "Vidéo" button: show the picture right away when the car's latest speed says it's stopped (under ~7 km/h),
+     * without waiting for the speed to settle. Above that it refuses, and moving off hides it as usual.
+     */
+    fun videoNow(): Boolean {
+        val v = lastSpeed ?: return false
+        if (v >= 2.0f) return false
+        manualAudio = false
+        driving = false
+        applyDriving()
+        return true
+    }
 
     private fun applyDriving() {
         ui?.setDriving(driving || manualAudio)
