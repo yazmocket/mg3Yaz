@@ -103,6 +103,10 @@ class Mg3SettingsActivity : AppCompatActivity() {
                   .setMessage("Elle reste sur ce téléphone et sert seulement à poser tes questions à Claude depuis la voiture.")
                   .setPositiveButton("Enregistrer") { _, _ -> ClaudeAssistant.setKey(this, f.text.toString()); render() }
                   .setNegativeButton("Annuler", null).show() }, u.chevron()))
+        val spent = ClaudeAssistant.spentUsd(this)
+        u.addRow(cl, u.row(u.icon(emoji = "💶"), "Dépensé : %.3f \$ sur %.0f \$".format(spent, ClaudeAssistant.LIMIT_USD),
+            if (ClaudeAssistant.blocked(this)) "Limite atteinte : la tuile Claude est grisée" else "Au-delà (un peu moins d'1 €), la tuile Claude se grise",
+            null, u.pill("Remettre à zéro", PhoneUi.MUTED) { ClaudeAssistant.resetSpent(this); render() }))
         u.addRow(cl, u.row(u.icon(emoji = "🎤"), "Micro", if (mic) "Autorisé" else "Pour parler à Claude dans la voiture", null,
             if (mic) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.ACCENT, filled = true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 14) }))
         list.addView(cl)

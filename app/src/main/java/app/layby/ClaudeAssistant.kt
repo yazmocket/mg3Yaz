@@ -27,6 +27,15 @@ object ClaudeAssistant {
     fun setKey(c: Context, k: String) = Prefs.sp(c).edit().putString("claude_key", k.trim()).apply()
     fun hasKey(c: Context) = key(c).isNotEmpty()
 
+    // ---------- spending cap ----------
+    // Counted from each answer's token usage, at Haiku 5.5 list prices ($0.10 in / $0.50 out per million).
+    // The cap is 1 US dollar, which is a little under 1 euro: past it, the Claude tile turns grey.
+    const val LIMIT_USD = 1.0
+    fun spentUsd(c: Context) = Prefs.sp(c).getFloat("claude_spent", 0f).toDouble()
+    fun blocked(c: Context) = spentUsd(c) >= LIMIT_USD
+    fun resetSpent(c: Context) = Prefs.sp(c).edit().putFloat("claude_spent", 0f).apply()
+    private fun addSpent(c: Context, usd: Double) = Prefs.sp(c).edit().putFloat("claude_spent", (spentUsd(c) + usd).toFloat()).apply()
+
     /** The conversation so far (user / assistant turns). */
     val history = mutableListOf<Pair<String, String>>()
 
@@ -41,6 +50,7 @@ object ClaudeAssistant {
 
     /** Asks Claude; returns the answer text. Network: call off the main thread. Throws with a readable message. */
     fun ask(c: Context, question: String): String {
+        if (blocked(c)) throw Exception("Limite d'1 € atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages mg3Yaz.")
         val msgs = JSONArray()
         history.takeLast(10).forEach { (role, text) -> msgs.put(JSONObject().put("role", role).put("content", text)) }
         msgs.put(JSONObject().put("role", "user").put("content", question))
@@ -62,7 +72,11 @@ object ClaudeAssistant {
                 429 -> throw Exception("Trop de questions d'un coup, réessaie dans un instant.")
                 else -> throw Exception("Claude ne répond pas (erreur $code).")
             }
-            val content = JSONObject(text).optJSONArray("content") ?: JSONArray()
+            val json = JSONObject(text)
+            json.optJSONObject("usage")?.let { u ->
+                addSpent(c, u.optLong("input_tokens") * 0.10 / 1_000_000 + u.optLong("output_tokens") * 0.50 / 1_000_000)
+            }
+            val content = json.optJSONArray("content") ?: JSONArray()
             val answer = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "text" }?.optString("text") }
                 .joinToString(" ").trim().ifBlank { "Je n'ai pas de réponse." }
             history += "user" to question

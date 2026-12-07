@@ -329,7 +329,11 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = gap })
         }
         Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
-        tile("Claude", 0xFFC8643C.toInt(), null, "✳") { onClaude?.invoke() }
+        // Claude greys out once the 1 € cap is reached.
+        if (ClaudeAssistant.blocked(context)) {
+            tile("Claude", 0xFF4A4D57.toInt(), null, "✳") { showStatus("Claude : limite d'1 € atteinte", 3000) }
+            tiles.getChildAt(tiles.childCount - 1)?.alpha = 0.4f
+        } else tile("Claude", 0xFFC8643C.toInt(), null, "✳") { onClaude?.invoke() }
         tile("Podcasts", 0xFF7A3FB0.toInt(), null, "🎙") { onPodcasts?.invoke() }
         tile("Deezer", 0xFFA238FF.toInt(), null, "🎵") { onDeezer?.invoke() }
         SmartHome.favourites(context).forEach { sc ->
