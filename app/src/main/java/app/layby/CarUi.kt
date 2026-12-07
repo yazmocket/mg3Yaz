@@ -255,7 +255,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         exitFullscreen()
         onHome = true
         dash.start()
-        dash.buildTiles()
+        dash.buildTiles(force = true)
         refreshLayers()
     }
 

@@ -100,6 +100,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         setPadding(dp(16), dp(8), dp(16), dp(8))
     }
     private lateinit var nowBar: LinearLayout
+    private var tilesArea: View? = null
+    private var lastSize = ""
     private var driving = false
     private var hasVideo = false
 
@@ -155,7 +157,6 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         })
         root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        root.addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f))   // the photo breathes here
 
 
         // News ticker (hidden while driving)
@@ -186,7 +187,14 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         root.addView(nowBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 
         // The mosaic: one row of big tiles (services, Deezer, your home scenes)
-        root.addView(tilesScroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        // The tiles take exactly the height that's left (nothing pushed off the screen), sitting at the bottom.
+        val tilesHolder = FrameLayout(ctx)
+        tilesHolder.addView(tilesScroll, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        tilesHolder.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oR, ob ->
+            if (b - t != ob - ot || r - l != oR - ol) post { buildTiles() }
+        }
+        root.addView(tilesHolder, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(10) })
+        tilesArea = tilesHolder
 
         // Status pill (driving: sound only / speed unknown), centred at the top
         addView(status, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(10) })
@@ -210,7 +218,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         val lp = status.layoutParams as LayoutParams
         lp.topMargin = top + dp(8); lp.leftMargin = left; lp.rightMargin = right
         status.layoutParams = lp
-        post { buildTiles() }
+        post { buildTiles(force = true) }
     }
 
     // ---------- lifecycle ----------
@@ -281,17 +289,22 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     // ---------- mosaic tiles ----------
 
     /** Tiles: your services, Deezer, then your home scenes. Their size follows the screen's height. */
-    fun buildTiles() {
-        tiles.removeAllViews()
-        val h = ((height - content.paddingTop - content.paddingBottom).takeIf { height > 0 && it > 0 } ?: resources.displayMetrics.heightPixels)
-        var tileH = (h * 0.22f).toInt().coerceIn(dp(64), dp(140))
+    fun buildTiles(force: Boolean = false) {
+        // Height left for the tiles (minus their name underneath), so the row is never pushed off the screen.
+        val areaH = tilesArea?.height ?: 0
+        if (areaH <= 0) return
+        var tileH = (areaH - dp(26)).coerceIn(dp(36), dp(140))
         var tileW = (tileH * 1.35f).toInt()
         // The whole row fits beside Android Auto's media card: smaller tiles rather than one cut in half.
         val gap = dp(14)
         val freeW = (if (width > 0) width else resources.displayMetrics.widthPixels) - content.paddingLeft - content.paddingRight
         val count = Sites.load(context).size + 1 + SmartHome.favourites(context).size
         val fitW = (freeW - gap * (count - 1)) / count.coerceAtLeast(1)
-        if (fitW in dp(72) until tileW) { tileW = fitW; tileH = (tileW / 1.35f).toInt() }
+        if (fitW in dp(48) until tileW) { tileW = fitW; tileH = (tileW / 1.35f).toInt() }
+        val key = "$tileW x $tileH x $count"
+        if (!force && key == lastSize && tiles.childCount > 0) return
+        lastSize = key
+        tiles.removeAllViews()
         fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, click: (View) -> Unit) {
             val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(14), dp(14), dp(14)) }
             val big = label(34f).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
@@ -326,9 +339,6 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if ((h > 0 && h != oldh) || w != oldw) post { buildTiles() }
     }
 
     // ---------- status and now playing ----------
