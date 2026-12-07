@@ -206,6 +206,7 @@ object CarController {
 
     fun setSpeed(metersPerSecond: Float?) {
         lastSpeed = metersPerSecond
+        if (metersPerSecond != null) FixedSpot.sawSpeed = true
         updateDriving()
     }
 

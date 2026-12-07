@@ -82,10 +82,8 @@ class Mg3SettingsActivity : AppCompatActivity() {
         val fx = u.card()
         val fixed = FixedSpot.isOn(this)
         u.addRow(fx, u.row(u.icon(emoji = "🏠"), "Mode poste fixe",
-            "Pour un écran Android Auto qui n'est pas dans une voiture qui roule (ex. un poste de garde). L'image s'affiche quand le téléphone n'a pas bougé depuis 3 min, et se cache dès qu'il bouge. Il faut la localisation.",
+            "Pour un écran Android Auto qui n'est pas dans une voiture (ex. un poste de garde) : l'image s'affiche tout de suite et reste affichée. Dans une vraie voiture, qui donne sa vitesse, c'est la vitesse qui décide.",
             null, u.pill(if (fixed) "Activé" else "Désactivé", if (fixed) PhoneUi.GREEN else PhoneUi.MUTED, filled = fixed) {
-                if (!fixed && !hasLocation()) requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
-                else if (!fixed && !hasAlways()) toast("Pense aussi à « Toujours autoriser » la localisation, plus bas")
                 FixedSpot.setOn(this, !fixed)
                 toast(if (!fixed) "Poste fixe activé (pris en compte au prochain branchement)" else "Poste fixe désactivé")
                 render()

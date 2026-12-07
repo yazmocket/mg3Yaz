@@ -244,7 +244,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (deezer.visibility == VISIBLE) deezer.start() else deezer.stop()
         dash.setDriving(isDriving)
         dash.setStatus(when {
-            speedUnknownNow -> "La voiture ne donne pas sa vitesse : son seul"
+            speedUnknownNow && !FixedSpot.allowed() -> "La voiture ne donne pas sa vitesse : son seul"
             isDriving -> "En route : son seul"
             else -> null
         })
@@ -485,8 +485,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (speedUnknown != speedUnknownNow) { speedUnknownNow = speedUnknown; refreshLayers() }
         parkedHint.visibility = if (speedUnknown) VISIBLE else GONE
         val wait = FixedSpot.secondsToWait()
-        parkedHint.text = if (FixedSpot.running && wait > 0) "Poste fixe : l'image s'affiche dans %d:%02d si le téléphone ne bouge pas".format(wait / 60, wait % 60)
-            else if (FixedSpot.running && wait < 0) "Poste fixe : position du téléphone en attente…"
+        parkedHint.text = if (FixedSpot.allowed()) "Poste fixe"
             else "La voiture ne donne pas sa vitesse : le son continue. Sur le téléphone : Réglages mg3Yaz → Vitesse de la voiture → Autoriser"
         if (parkedTimer.parent == null) addView(parkedTimer, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(8), dp(8)) })
         if (speedUnknown && secondsLeft > 0) {
