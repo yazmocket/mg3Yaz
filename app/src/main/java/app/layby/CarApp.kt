@@ -30,6 +30,8 @@ import androidx.car.app.hardware.info.Speed
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
 import androidx.car.app.model.ParkedOnlyOnClickListener
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
@@ -112,6 +114,8 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         CarController.openRequest = { url, desktop -> openUrl(url, desktop) }
         CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; Net.main.post { openUrl(u, d) } }
         CarController.run { it.showHomeMosaic() }
+        CarController.openYouTube = { screenManager.push(YouTubeScreen(carContext, null)) }
+        CarController.openPodcasts = { screenManager.push(PodcastsScreen(carContext)) }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { CarController.backInside() }
         })
@@ -121,6 +125,8 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
             override fun onDestroy(owner: LifecycleOwner) {
                 CarController.speedStateListeners -= refresh
                 CarController.openRequest = null
+                CarController.openYouTube = null
+                CarController.openPodcasts = null
             }
         })
     }
@@ -150,6 +156,121 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
                 .addAction(Action.PAN).build())
             .setPanModeListener { }
             .build()
+    }
+}
+
+/** Small pictures for native list rows, loaded once and kept for the session. */
+private object RowImages {
+    val cache = HashMap<String, Bitmap>()
+    fun icon(c: CarContext, url: String?, screen: Screen): CarIcon? {
+        if (url.isNullOrBlank()) return null
+        cache[url]?.let { return carIcon(it) }
+        Images.bitmap(url) { b -> if (b != null && !cache.containsKey(url)) { cache[url] = b; screen.invalidate() } }
+        return null
+    }
+}
+
+private fun row(title: String, sub: String?, image: CarIcon?, onClick: () -> Unit): Row {
+    val b = Row.Builder().setTitle(title.ifBlank { "—" }).setOnClickListener { onClick() }
+    if (!sub.isNullOrBlank()) b.addText(sub)
+    if (image != null) b.setImage(image, Row.IMAGE_TYPE_LARGE)
+    return b.build()
+}
+
+/**
+ * YouTube as a native list: your subscriptions (or YouTube's home), and search with the car keyboard.
+ * A video opens in mg3Yaz: the picture when stopped, only the sound while driving.
+ */
+class YouTubeScreen(carContext: CarContext, private val query: String?) : Screen(carContext) {
+    private var videos: List<YouTubeData.Video>? = null
+    private var error: String? = null
+
+    init {
+        Net.io.execute {
+            val r = runCatching { if (query != null) YouTubeData.search(query) else YouTubeData.subscriptions().ifEmpty { YouTubeData.home() } }
+            Net.main.post { videos = r.getOrNull() ?: emptyList(); error = r.exceptionOrNull()?.let { "YouTube ne répond pas (Internet ?)" }; invalidate() }
+        }
+    }
+
+    private fun play(v: YouTubeData.Video) {
+        val yt = Sites.load(carContext).firstOrNull { Site.baseHost(it.url).contains("youtube") }
+        val site = Site("YouTube", YouTubeData.watchUrl(v.id), yt?.desktop ?: false, yt?.color ?: 0xFFFF0000.toInt(), yt?.badge ?: "")
+        screenManager.popToRoot()
+        CarController.run { it.open(site) }
+    }
+
+    override fun onGetTemplate(): Template {
+        val b = ListTemplate.Builder()
+            .setTitle(if (query != null) "« $query »" else "YouTube")
+            .setHeaderAction(Action.BACK)
+            .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Rechercher")
+                .setOnClickListener { screenManager.push(YouTubeSearchScreen(carContext)) }.build()).build())
+        val list = videos ?: return b.setLoading(true).build()
+        val items = ItemList.Builder()
+        if (list.isEmpty()) items.setNoItemsMessage(error ?: if (query == null) "Connecte-toi à YouTube sur le téléphone (mg3Yaz → Se connecter), ou fais une recherche." else "Aucun résultat")
+        list.forEach { v ->
+            items.addItem(row(v.title, listOf(v.channel, v.length).filter { it.isNotBlank() }.joinToString(" · "),
+                RowImages.icon(carContext, v.thumb, this)) { play(v) })
+        }
+        return b.setSingleList(items.build()).build()
+    }
+}
+
+/** Car keyboard for a YouTube search (Android Auto blocks typing while driving; voice still works). */
+class YouTubeSearchScreen(carContext: CarContext) : Screen(carContext) {
+    override fun onGetTemplate(): Template = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
+        override fun onSearchSubmitted(searchText: String) {
+            if (searchText.isBlank()) return
+            screenManager.pop()
+            screenManager.push(YouTubeScreen(carContext, searchText.trim()))
+        }
+    }).setHeaderAction(Action.BACK).setSearchHint("Rechercher sur YouTube").setShowKeyboardByDefault(true)
+        .setItemList(ItemList.Builder().setNoItemsMessage("Tape ta recherche, puis Rechercher").build()).build()
+}
+
+/** Podcasts as native lists: pick up the last episode, your shows, then their episodes. */
+class PodcastsScreen(carContext: CarContext) : Screen(carContext) {
+    override fun onGetTemplate(): Template {
+        val items = ItemList.Builder()
+        PodcastPlayer.last(carContext)?.let { (e, show) ->
+            items.addItem(row("▶ Reprendre : ${e.title}", show, RowImages.icon(carContext, e.image, this)) {
+                PodcastPlayer.play(carContext, e, show); screenManager.popToRoot()
+            })
+        }
+        val subs = Podcasts.subscriptions(carContext)
+        subs.forEach { s ->
+            items.addItem(Row.Builder().setTitle(s.title).addText(s.author.ifBlank { "Podcast" }).setBrowsable(true)
+                .apply { RowImages.icon(carContext, s.image, this@PodcastsScreen)?.let { setImage(it, Row.IMAGE_TYPE_LARGE) } }
+                .setOnClickListener { screenManager.push(EpisodesScreen(carContext, s)) }.build())
+        }
+        if (subs.isEmpty() && PodcastPlayer.last(carContext) == null)
+            items.setNoItemsMessage("Ajoute tes podcasts sur le téléphone : mg3Yaz → Réglages mg3Yaz → Podcasts")
+        return ListTemplate.Builder().setTitle("Podcasts").setHeaderAction(Action.BACK).setSingleList(items.build()).build()
+    }
+}
+
+class EpisodesScreen(carContext: CarContext, private val show: Podcasts.Show) : Screen(carContext) {
+    private var eps: List<Podcasts.Episode>? = null
+
+    init {
+        Net.io.execute {
+            val r = runCatching { Podcasts.episodes(show.feed) }
+            Net.main.post { eps = r.getOrNull() ?: emptyList(); invalidate() }
+        }
+    }
+
+    override fun onGetTemplate(): Template {
+        val b = ListTemplate.Builder().setTitle(show.title).setHeaderAction(Action.BACK)
+        val list = eps ?: return b.setLoading(true).build()
+        val items = ItemList.Builder()
+        if (list.isEmpty()) items.setNoItemsMessage("Aucun épisode (pas d'Internet ?)")
+        list.forEach { e ->
+            val started = PodcastPlayer.savedPosition(carContext, e.url) > 0
+            items.addItem(row(e.title, (if (started) "▶ En cours · " else "") + e.date, null) {
+                PodcastPlayer.play(carContext, e, show.title); screenManager.popToRoot()
+            })
+        }
+        return b.setSingleList(items.build()).build()
     }
 }
 

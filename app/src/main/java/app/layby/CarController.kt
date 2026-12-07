@@ -167,6 +167,10 @@ object CarController {
     /** Set by the car's native menu: opens a page in a player screen (from the phone or Share › mg3Yaz). */
     var openRequest: ((String, Boolean) -> Unit)? = null
 
+    /** Set by the car's main screen: open YouTube / Podcasts as native Android Auto lists. */
+    var openYouTube: (() -> Unit)? = null
+    var openPodcasts: (() -> Unit)? = null
+
     fun openFromPhone(url: String, desktop: Boolean): Boolean {
         openRequest?.let { Net.main.post { it(url, desktop) }; return true }
         val u = ui ?: return false

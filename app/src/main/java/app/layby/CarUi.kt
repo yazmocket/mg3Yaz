@@ -128,6 +128,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun open(url: String, desktopMode: Boolean) {
         Stats.track(context, "service_open", mapOf("service" to Stats.serviceName(url)))
         hideDeezer()
+        PodcastPlayer.stop() // one sound at a time
         onHome = false
         exitFullscreen()
         hideMirror()
@@ -204,12 +205,17 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var onHome = true
 
     init {
-        dash.onOpenSite = { site -> open(site) }
+        // YouTube opens as a native list (search, subscriptions) when the car menu is there; other sites as pages.
+        dash.onOpenSite = { site ->
+            val native = CarController.openYouTube
+            if (Site.baseHost(site.url).contains("youtube") && native != null) native() else open(site)
+        }
+        dash.onPodcasts = { CarController.openPodcasts?.invoke() }
         dash.onDeezer = { showDeezer() }
         dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
-        dash.onPlayPause = { if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->
+        dash.onPlayPause = { if (PodcastPlayer.active) PodcastPlayer.playPause() else if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->
             if (c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play() } }
-        dash.onNext = { if (web.url != null) mediaSkip(forward = true) else NowPlaying.controller(context)?.transportControls?.skipToNext() }
+        dash.onNext = { if (PodcastPlayer.active) PodcastPlayer.skip(true) else if (web.url != null) mediaSkip(forward = true) else NowPlaying.controller(context)?.transportControls?.skipToNext() }
         dash.visibility = VISIBLE
         dash.start()
         post { post(nowPoll) }   // nowPoll is declared further down
@@ -290,7 +296,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         override fun run() {
             if (!isAttachedToWindow) return
             if (dash.visibility == VISIBLE) {
-                if (web.url != null && !deezerOpen) {
+                if (PodcastPlayer.active) {
+                    dash.setNowPlaying("🎙 " + (PodcastPlayer.current?.title ?: ""), PodcastPlayer.isPlaying, video = false)
+                } else if (web.url != null && !deezerOpen) {
                     mediaStatus { playing, title -> dash.setNowPlaying(if (playing || web.url != null) (webBarTitle.text?.toString()?.ifBlank { null } ?: title) else "", playing, video = true) }
                 } else {
                     val c = if (NowPlaying.hasAccess(context)) NowPlaying.controller(context) else null

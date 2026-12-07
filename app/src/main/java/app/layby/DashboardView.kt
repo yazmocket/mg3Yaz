@@ -81,6 +81,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     /** Set by CarUi: open a service, open Deezer, show the video again (parked). */
     var onOpenSite: ((Site) -> Unit)? = null
     var onDeezer: (() -> Unit)? = null
+    var onPodcasts: (() -> Unit)? = null
     var onShowVideo: (() -> Unit)? = null
     var onPlayPause: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
@@ -298,7 +299,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         // The whole row fits beside Android Auto's media card: smaller tiles rather than one cut in half.
         val gap = dp(14)
         val freeW = (if (width > 0) width else resources.displayMetrics.widthPixels) - content.paddingLeft - content.paddingRight
-        val count = Sites.load(context).size + 1 + SmartHome.favourites(context).size
+        val count = Sites.load(context).size + 2 + SmartHome.favourites(context).size
         val fitW = (freeW - gap * (count - 1)) / count.coerceAtLeast(1)
         if (fitW in dp(48) until tileW) { tileW = fitW; tileH = (tileW / 1.35f).toInt() }
         val key = "$tileW x $tileH x $count"
@@ -327,6 +328,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = gap })
         }
         Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
+        tile("Podcasts", 0xFF7A3FB0.toInt(), null, "🎙") { onPodcasts?.invoke() }
         tile("Deezer", 0xFFA238FF.toInt(), null, "🎵") { onDeezer?.invoke() }
         SmartHome.favourites(context).forEach { sc ->
             tile(sc.name, 0xFF2C3550.toInt(), null, sc.emoji) { v ->

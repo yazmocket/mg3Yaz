@@ -92,6 +92,17 @@ class Mg3SettingsActivity : AppCompatActivity() {
             }))
         list.addView(fx)
 
+        // Podcasts (native lists on the car, sound only while driving)
+        list.addView(u.section("Podcasts"))
+        val pc = u.card()
+        Podcasts.subscriptions(this).forEach { sh ->
+            u.addRow(pc, u.row(u.icon(url = sh.image, emoji = "🎙"), sh.title, sh.author, null,
+                u.pill("Retirer", PhoneUi.MUTED) { Podcasts.unsubscribe(this, sh.feed); render() }))
+        }
+        u.addRow(pc, u.row(u.icon(emoji = "＋", bg = PhoneUi.ACCENT), "Ajouter un podcast", "Recherche par nom, par ex. « Affaires sensibles »",
+            { searchPodcast() }, u.chevron()))
+        list.addView(pc)
+
         // Deezer
         list.addView(u.section("Deezer avec paroles"))
         val dz = u.card()
@@ -211,6 +222,28 @@ class Mg3SettingsActivity : AppCompatActivity() {
                 r.onFailure { AlertDialog.Builder(this).setTitle("Ça ne marche pas encore").setMessage(it.message ?: "Erreur").setPositiveButton("OK", null).show() }
             }
         }
+    }
+
+    private fun searchPodcast() {
+        val f = field("Nom du podcast", "")
+        AlertDialog.Builder(this).setTitle("Ajouter un podcast").setView(box(f))
+            .setPositiveButton("Rechercher") { _, _ ->
+                val q = f.text.toString().trim()
+                if (q.isEmpty()) return@setPositiveButton
+                toast("Recherche…")
+                Net.io.execute {
+                    val r = runCatching { Podcasts.search(q) }
+                    Net.main.post {
+                        val found = r.getOrNull().orEmpty()
+                        if (found.isEmpty()) { toast("Aucun podcast trouvé pour « $q »"); return@post }
+                        AlertDialog.Builder(this).setTitle("Choisis le podcast")
+                            .setItems(found.map { "${it.title} — ${it.author}" }.toTypedArray()) { _, i ->
+                                Podcasts.subscribe(this, found[i]); toast("Ajouté : ${found[i].title}"); render()
+                            }.setNegativeButton("Annuler", null).show()
+                    }
+                }
+            }
+            .setNegativeButton("Annuler", null).show()
     }
 
     private fun pickFavourites() {

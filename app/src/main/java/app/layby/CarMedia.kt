@@ -21,8 +21,12 @@ object CarMedia {
 
     private val poll = object : Runnable {
         override fun run() {
+            if (PodcastPlayer.active) {
+                setState(PodcastPlayer.isPlaying, PodcastPlayer.current?.title ?: "", PodcastPlayer.showTitle)
+                handler.postDelayed(this, 2000); return
+            }
             val ui = CarController.ui
-            if (ui == null) { setState(false, ""); return }
+            if (ui == null) { setState(false, ""); handler.postDelayed(this, 2000); return }
             ui.mediaStatus { playing, title -> setState(playing, title) }
             handler.postDelayed(this, 2000)
         }
@@ -41,16 +45,30 @@ object CarMedia {
         if (session != null) return
         session = MediaSession(c.applicationContext, "mg3Yaz").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { CarController.ui?.mediaPlayPause(wantPlaying = true) }
-                override fun onPause() { CarController.ui?.mediaPlayPause(wantPlaying = false) }
-                override fun onStop() { CarController.ui?.mediaPlayPause(wantPlaying = false) }
-                override fun onSkipToNext() { CarController.ui?.mediaSkip(forward = true) }
-                override fun onSkipToPrevious() { CarController.ui?.mediaSkip(forward = false) }
-                override fun onFastForward() { CarController.ui?.mediaSkip(forward = true) }
-                override fun onRewind() { CarController.ui?.mediaSkip(forward = false) }
+                // A podcast playing in mg3Yaz takes the buttons; otherwise the web page on the car screen.
+                override fun onPlay() { if (PodcastPlayer.active) PodcastPlayer.play() else CarController.ui?.mediaPlayPause(wantPlaying = true) }
+                override fun onPause() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
+                override fun onStop() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
+                override fun onSkipToNext() { if (PodcastPlayer.active) PodcastPlayer.skip(true) else CarController.ui?.mediaSkip(forward = true) }
+                override fun onSkipToPrevious() { if (PodcastPlayer.active) PodcastPlayer.skip(false) else CarController.ui?.mediaSkip(forward = false) }
+                override fun onFastForward() { if (PodcastPlayer.active) PodcastPlayer.skip(true) else CarController.ui?.mediaSkip(forward = true) }
+                override fun onRewind() { if (PodcastPlayer.active) PodcastPlayer.skip(false) else CarController.ui?.mediaSkip(forward = false) }
                 // From the media card / mg3Yaz's audio list in Android Auto (works while driving: sound only).
                 override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) {
+                    val id = mediaId ?: return
+                    if (id.startsWith("pod:")) {   // pod:<feed>\u0001<episode url>
+                        val (feed, url) = id.removePrefix("pod:").split('\u0001').let { it[0] to it.getOrElse(1) { "" } }
+                        val show = Podcasts.subscriptions(c).firstOrNull { it.feed == feed }?.title ?: ""
+                        val ep = Podcasts.findEpisode(feed, url) ?: PodcastPlayer.last(c)?.first?.takeIf { it.url == url } ?: return
+                        PodcastPlayer.play(c, ep, show); return
+                    }
+                    if (id.startsWith("yt:")) {
+                        PodcastPlayer.stop()
+                        val yt = Sites.load(c).firstOrNull { Site.baseHost(it.url).contains("youtube") }
+                        CarController.openFromPhone(YouTubeData.watchUrl(id.removePrefix("yt:")), yt?.desktop ?: false); return
+                    }
                     val site = Sites.load(c).firstOrNull { it.url == mediaId } ?: return
+                    PodcastPlayer.stop()
                     if (!CarController.openFromPhone(site.url, site.desktop)) {
                         CarController.pendingLink = site.url to site.desktop
                         setPlaybackState(PlaybackState.Builder()
@@ -79,7 +97,10 @@ object CarMedia {
         lastPlaying = false; lastTitle = ""
     }
 
-    private fun setState(playing: Boolean, title: String) {
+    /** Update the card now (a podcast started or paused). */
+    fun refresh() { lastTitle = "\u0000"; if (PodcastPlayer.active) setState(PodcastPlayer.isPlaying, PodcastPlayer.current?.title ?: "", PodcastPlayer.showTitle) }
+
+    private fun setState(playing: Boolean, title: String, artist: String = "mg3Yaz") {
         val s = session ?: return
         if (playing == lastPlaying && title == lastTitle) return
         lastPlaying = playing; lastTitle = title
@@ -89,7 +110,7 @@ object CarMedia {
             .build())
         s.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "mg3Yaz" })
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, "mg3Yaz")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist.ifBlank { "mg3Yaz" })
             .build())
         // mg3Yaz is a media source in Android Auto: stay active so its card stays next to Maps.
         s.isActive = true
