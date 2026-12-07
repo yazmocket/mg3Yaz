@@ -339,8 +339,6 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    }
-
     // ---------- status and now playing ----------
 
     private var statusText: String? = null
