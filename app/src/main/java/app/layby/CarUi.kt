@@ -277,6 +277,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun setSafeArea(left: Int, top: Int, right: Int, bottom: Int) {
         dash.setInsets(left, top, right, bottom)
         deezer.setPadding(left, top, right, bottom)
+        // The phone's screen too: it fits inside the free part (not under Android Auto's buttons or media card).
+        mirror.setPadding(left, top, right, bottom)
     }
     fun hideDashboard() {}
 
