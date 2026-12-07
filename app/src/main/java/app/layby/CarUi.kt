@@ -215,6 +215,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         dash.onClaude = { CarController.openClaude?.invoke() }
         // Mirror the phone's screen (picture when stopped, hidden while driving like everything else)
         dash.onMirror = { hideDeezer(); onHome = false; showMirror(); refreshLayers() }
+        post { context.getSystemService(android.hardware.display.DisplayManager::class.java)?.registerDisplayListener(rotation, Net.main) }
         dash.onDeezer = { showDeezer() }
         dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
         dash.onPlayPause = { if (PodcastPlayer.active) PodcastPlayer.playPause() else if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->
@@ -231,9 +232,14 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
      */
     private fun refreshLayers() {
         cover.visibility = GONE   // no black cover any more: the mosaic is the driving screen
-        val showDash = onHome || isDriving
+        val mirrorOn = mirror.visibility == VISIBLE
+        // Phone held upright: it sits small on the right, the mosaic stays on the left.
+        val mirrorSide = mirrorOn && phonePortrait() && !isDriving
+        val showDash = onHome || isDriving || mirrorSide
         dash.visibility = if (showDash) VISIBLE else GONE
         if (showDash) dash.bringToFront()
+        layoutMirror(mirrorSide)
+        if (mirrorOn && !isDriving) mirror.bringToFront()
         deezer.visibility = if (!onHome && deezerOpen && !isDriving) VISIBLE else GONE
         if (deezer.visibility == VISIBLE) deezer.start() else deezer.stop()
         dash.setDriving(isDriving)
@@ -275,10 +281,56 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
 
     /** Insets (pixels) of the part Android Auto keeps clear: the mosaic lays itself out inside it. */
     fun setSafeArea(left: Int, top: Int, right: Int, bottom: Int) {
-        dash.setInsets(left, top, right, bottom)
+        safeL = left; safeT = top; safeR = right; safeB = bottom
         deezer.setPadding(left, top, right, bottom)
-        // The phone's screen too: it fits inside the free part (not under Android Auto's buttons or media card).
-        mirror.setPadding(left, top, right, bottom)
+        lastInsets = ""
+        refreshLayers() // places the mosaic and the phone's screen inside the free part
+    }
+
+    private var safeL = 0; private var safeT = 0; private var safeR = 0; private var safeB = 0
+    private var lastInsets = ""
+
+    private fun phoneMetrics(): android.util.DisplayMetrics {
+        val m = android.util.DisplayMetrics()
+        val d = context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        @Suppress("DEPRECATION") d?.getRealMetrics(m)
+        return m
+    }
+
+    /** Is the phone itself upright right now (its own screen taller than wide)? */
+    private fun phonePortrait(): Boolean { val m = phoneMetrics(); return m.heightPixels >= m.widthPixels }
+
+    /**
+     * Phone upright: a narrow panel on the right, as wide as the phone's shape needs, and the mosaic keeps
+     * the rest on the left. Phone sideways: the whole free part of the screen.
+     */
+    private fun layoutMirror(side: Boolean) {
+        val lp = mirror.layoutParams as? FrameLayout.LayoutParams ?: return
+        var dashRight = safeR
+        if (side) {
+            val m = phoneMetrics()
+            val freeH = (height - safeT - safeB).coerceAtLeast(1)
+            val ratio = if (m.heightPixels > 0) m.widthPixels.toFloat() / m.heightPixels else 0.46f
+            val panelW = (freeH * ratio).toInt() + dp(8)
+            lp.width = panelW + safeR; lp.height = MATCH; lp.gravity = Gravity.END or Gravity.TOP; lp.leftMargin = 0
+            mirror.setPadding(0, safeT, safeR, safeB)
+            mirror.setBackgroundColor(Color.TRANSPARENT)
+            dashRight = safeR + panelW + dp(8)
+        } else {
+            lp.width = MATCH; lp.height = MATCH; lp.gravity = Gravity.NO_GRAVITY
+            mirror.setPadding(safeL, safeT, safeR, safeB)
+            mirror.setBackgroundColor(Color.BLACK)
+        }
+        mirror.layoutParams = lp
+        val key = "$safeL,$safeT,$dashRight,$safeB"
+        if (key != lastInsets) { lastInsets = key; dash.setInsets(safeL, safeT, dashRight, safeB) }
+    }
+
+    /** The phone turned: re-place its screen (upright on the right, sideways full screen). */
+    private val rotation = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) { if (displayId == android.view.Display.DEFAULT_DISPLAY) post { refreshLayers() } }
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
     }
     fun hideDashboard() {}
 
@@ -989,6 +1041,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         if (mirror.visibility != VISIBLE) return
         mirror.visibility = GONE
         Mirror.stop()
+        refreshLayers()
     }
 
     private fun appTile(s: Site): View = LinearLayout(context).apply {
