@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android Auto runs mg3Yaz while its phone screen is closed: "Allow all the time" keeps the position coming -->
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Claude voice assistant on the car screen -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -34,6 +36,9 @@
     <queries>
         <package android:name="com.spotify.music" />
         <package android:name="deezer.android.app" />
+        <!-- Claude assistant: speech recognition and text-to-speech -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <!-- To list the phone's apps for "Phone apps on the car" -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

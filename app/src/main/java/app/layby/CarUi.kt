@@ -211,6 +211,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
             if (Site.baseHost(site.url).contains("youtube") && native != null) native() else open(site)
         }
         dash.onPodcasts = { CarController.openPodcasts?.invoke() }
+        dash.onClaude = { CarController.openClaude?.invoke() }
         dash.onDeezer = { showDeezer() }
         dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
         dash.onPlayPause = { if (PodcastPlayer.active) PodcastPlayer.playPause() else if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->

@@ -30,6 +30,7 @@ import androidx.car.app.hardware.info.Speed
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.ParkedOnlyOnClickListener
@@ -116,6 +117,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         CarController.run { it.showHomeMosaic() }
         CarController.openYouTube = { screenManager.push(YouTubeScreen(carContext, null)) }
         CarController.openPodcasts = { screenManager.push(PodcastsScreen(carContext)) }
+        CarController.openClaude = { screenManager.push(ClaudeScreen(carContext)) }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { CarController.backInside() }
         })
@@ -127,6 +129,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
                 CarController.openRequest = null
                 CarController.openYouTube = null
                 CarController.openPodcasts = null
+                CarController.openClaude = null
             }
         })
     }
@@ -231,6 +234,47 @@ class YouTubeSearchScreen(carContext: CarContext) : Screen(carContext) {
         }
     }).setHeaderAction(Action.BACK).setSearchHint("Rechercher sur YouTube").setShowKeyboardByDefault(true)
         .setItemList(ItemList.Builder().setNoItemsMessage("Tape ta recherche, puis Rechercher").build()).build()
+}
+
+/** Claude, voice assistant: tap "Parler", ask out loud, the answer is read out (and shown, short). */
+class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
+    private var state = "Touche « Parler » et pose ta question."
+    private var title = "Claude"
+    private var busy = false
+
+    private fun talk() {
+        if (!ClaudeAssistant.hasKey(carContext)) { state = "Ajoute ta clé sur le téléphone : Réglages mg3Yaz → Claude."; invalidate(); return }
+        if (busy) return
+        ClaudeAssistant.listen(carContext,
+            onListening = { title = "Je t'écoute…"; state = "Parle maintenant."; invalidate() },
+            onError = { e -> title = "Claude"; state = e; invalidate() },
+            onText = { q ->
+                busy = true; title = "« $q »"; state = "Je réfléchis…"; invalidate()
+                Net.io.execute {
+                    val r = runCatching { ClaudeAssistant.ask(carContext, q) }
+                    Net.main.post {
+                        busy = false
+                        state = r.getOrElse { it.message ?: "Erreur" }
+                        invalidate()
+                        ClaudeAssistant.speak(carContext, state)
+                    }
+                }
+            })
+    }
+
+    override fun onGetTemplate(): Template {
+        val talkAction = Action.Builder().setTitle("🎤 Parler").setOnClickListener { talk() }.build()
+        val b = MessageTemplate.Builder(state.take(600))
+            .setTitle(title.take(80))
+            .setHeaderAction(Action.BACK)
+            .addAction(talkAction)
+        if (ClaudeAssistant.history.isNotEmpty())
+            b.addAction(Action.Builder().setTitle("Nouvelle conversation").setOnClickListener {
+                ClaudeAssistant.history.clear(); ClaudeAssistant.stopSpeaking(); title = "Claude"; state = "Touche « Parler » et pose ta question."; invalidate()
+            }.build())
+        if (busy) b.setLoading(true)
+        return b.build()
+    }
 }
 
 /** Podcasts as native lists: pick up the last episode, your shows, then their episodes. */

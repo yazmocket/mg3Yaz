@@ -92,6 +92,21 @@ class Mg3SettingsActivity : AppCompatActivity() {
             }))
         list.addView(fx)
 
+        // Claude, voice assistant on the car
+        list.addView(u.section("Claude, assistant vocal"))
+        val cl = u.card()
+        val mic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        u.addRow(cl, u.row(u.icon(emoji = "✳", bg = 0xFFC8643C.toInt()), "Clé Anthropic",
+            if (ClaudeAssistant.hasKey(this)) "Enregistrée sur ce téléphone" else "À créer sur console.anthropic.com (payé à l'usage, séparé de l'abonnement Claude)",
+            { val f = field("Colle ta clé ici", ClaudeAssistant.key(this), secret = true)
+              AlertDialog.Builder(this).setTitle("Clé Anthropic").setView(box(f))
+                  .setMessage("Elle reste sur ce téléphone et sert seulement à poser tes questions à Claude depuis la voiture.")
+                  .setPositiveButton("Enregistrer") { _, _ -> ClaudeAssistant.setKey(this, f.text.toString()); render() }
+                  .setNegativeButton("Annuler", null).show() }, u.chevron()))
+        u.addRow(cl, u.row(u.icon(emoji = "🎤"), "Micro", if (mic) "Autorisé" else "Pour parler à Claude dans la voiture", null,
+            if (mic) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.ACCENT, filled = true) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 14) }))
+        list.addView(cl)
+
         // Podcasts (native lists on the car, sound only while driving)
         list.addView(u.section("Podcasts"))
         val pc = u.card()
