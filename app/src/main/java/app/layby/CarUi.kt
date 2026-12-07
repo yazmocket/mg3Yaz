@@ -128,6 +128,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     fun open(url: String, desktopMode: Boolean) {
         Stats.track(context, "service_open", mapOf("service" to Stats.serviceName(url)))
         hideDeezer()
+        hideMirror()
         PodcastPlayer.stop() // one sound at a time
         onHome = false
         exitFullscreen()
@@ -212,6 +213,8 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         }
         dash.onPodcasts = { CarController.openPodcasts?.invoke() }
         dash.onClaude = { CarController.openClaude?.invoke() }
+        // Mirror the phone's screen (picture when stopped, hidden while driving like everything else)
+        dash.onMirror = { hideDeezer(); onHome = false; showMirror(); refreshLayers() }
         dash.onDeezer = { showDeezer() }
         dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
         dash.onPlayPause = { if (PodcastPlayer.active) PodcastPlayer.playPause() else if (web.url != null) mediaPlayPause(null) else NowPlaying.controller(context)?.let { c ->
@@ -247,6 +250,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var deezerOpen = false
 
     fun showDeezer() {
+        hideMirror()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         exitFullscreen()
         home.visibility = GONE; ambient.visibility = GONE
@@ -260,6 +264,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     /** The mosaic home (what plays keeps playing). */
     fun showHomeMosaic() {
         exitFullscreen()
+        hideMirror()
         onHome = true
         dash.start()
         dash.buildTiles(force = true)
@@ -942,9 +947,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private fun updateMirrorHint() {
         if (Mirror.isRunning) { mirrorHint.visibility = GONE; return }
         mirrorHint.visibility = VISIBLE
-        mirrorHint.text = "Look at your phone: tap \"Start\" to share the screen (one app or the entire screen).\n\n" +
-            "Then open the app you want on the phone, for example a game-streaming app with a Bluetooth controller.\n\n" +
-            "Nothing on the phone? Open mg3Yaz on the phone and tap \"Phone screen on the car\"."
+        mirrorHint.text = "Regarde ton téléphone : touche « Commencer » pour partager l'écran (une appli ou tout l'écran).\n\n" +
+            "Ouvre ensuite ce que tu veux sur le téléphone.\n\n" +
+            "Rien ne s'affiche sur le téléphone ? Déverrouille-le, puis touche de nouveau la tuile Téléphone."
     }
 
     /** A phone app the user put on the car screen: opens it on the phone and shows the phone screen here. */
@@ -975,7 +980,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         updateMirrorHint()
         if (!Mirror.isRunning) Mirror.start(context.applicationContext, openApp)
         else if (openApp != null && !PhoneApps.launch(context.applicationContext, openApp))
-            android.widget.Toast.makeText(context, "Open ${PhoneApps.info(context, openApp)?.label ?: "the app"} on your phone", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, "Ouvre ${PhoneApps.info(context, openApp)?.label ?: "l'appli"} sur le téléphone", android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun hideMirror() {

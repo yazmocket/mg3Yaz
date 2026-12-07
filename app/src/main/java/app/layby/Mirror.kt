@@ -116,11 +116,11 @@ class MirrorActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
             val app = intent.getStringExtra("open")
             if (app == null || !PhoneApps.launch(this, app)) {
-                Toast.makeText(this, "Your phone screen is now on the car display. Open the app you want.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "L'écran du téléphone est sur la voiture. Ouvre l'appli que tu veux.", Toast.LENGTH_LONG).show()
                 startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         } else {
-            Toast.makeText(this, "Screen sharing not allowed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Partage d'écran refusé", Toast.LENGTH_SHORT).show()
         }
         finish()
     }
@@ -135,13 +135,13 @@ class MirrorService : Service() {
         // sharing permission is refused on newer Android).
         if (i?.action == "stop") { Mirror.stop(); stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mirror", "Car screen mirroring", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mirror", "Écran du téléphone sur la voiture", NotificationManager.IMPORTANCE_LOW))
         val stop = android.app.PendingIntent.getService(this, 2, Intent(this, MirrorService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, "mirror")
             .setSmallIcon(R.drawable.ic_tv)
-            .setContentTitle("Phone screen on the car display")
-            .setContentText("Parked use only · tap Stop to end")
-            .addAction(0, "Stop", stop)
+            .setContentTitle("Écran du téléphone sur la voiture")
+            .setContentText("Visible à l'arrêt seulement · Arrêter pour finir")
+            .addAction(0, "Arrêter", stop)
             .setOngoing(true)
             .build()
         ServiceCompat.startForeground(this, 4343, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
