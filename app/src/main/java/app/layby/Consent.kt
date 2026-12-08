@@ -11,7 +11,7 @@ object Consent {
     private const val JS = """
 (function(){
   if (window.__mg3consent) return; window.__mg3consent = 1;
-  var REFUSE = [/^tout refuser$/i,/^refuser tout$/i,/^refuser$/i,/refuser les cookies/i,/continuer sans accepter/i,/^reject all$/i,/^reject$/i,/decline optional/i,/^decline$/i,/^only necessary/i,/strictement n[ée]cessaires/i,/^n[ée]cessaires uniquement/i,/^je refuse$/i,/^non merci$/i,/^deny$/i];
+  var REFUSE = [/^d[ée]cliner les cookies/i,/^d[ée]cliner$/i,/^tout d[ée]cliner$/i,/^tout refuser$/i,/^refuser tout$/i,/^refuser$/i,/refuser les cookies/i,/continuer sans accepter/i,/^reject all$/i,/^reject$/i,/decline optional/i,/^decline$/i,/^only necessary/i,/strictement n[ée]cessaires/i,/^n[ée]cessaires uniquement/i,/^je refuse$/i,/^non merci$/i,/^deny$/i];
   var ACCEPT = [/^tout accepter$/i,/^accepter tout$/i,/^accepter$/i,/^j'accepte$/i,/accepter et (continuer|fermer)/i,/^accept all$/i,/^accept$/i,/^allow all$/i,/^agree$/i,/^d'accord$/i];
   var IDS = ['#onetrust-reject-all-handler','#didomi-notice-disagree-button','.didomi-continue-without-agreeing','#CybotCookiebotDialogBodyButtonDecline','.fc-cta-do-not-consent','button[aria-label*="Refuser"]','button[aria-label*="Reject"]'];
   var start = Date.now();
