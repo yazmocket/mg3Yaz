@@ -37,8 +37,8 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
 - Shizuku se relance par adb : commande `libshizuku.so` affichée dans Shizuku → « Démarrer avec un ordinateur ».
 - Permissions utiles : `pm grant app.mg3yaz com.google.android.gms.permission.CAR_SPEED`,
   `cmd notification allow_listener app.mg3yaz/app.layby.NowPlayingService`.
-- Chaque build CI a une clé de signature différente → désinstaller avant de réinstaller.
-  Idée : créer une clé fixe **sur le Mac de Yaz** et la mettre dans les secrets GitHub `LAYBY_KEYSTORE_*`.
+- La CI signe tous les builds avec la même clé debug (créée une fois, gardée en cache `mg3yaz-debug-key-v2`)
+  → mise à jour sans désinstaller. Si le cache expire (7 jours sans build), désinstaller une fois.
 - Tests sur l'iMac : simulateur DHU 2.1 dans `~/platform-tools/dhu` (config `mg3.ini`, écran large + vitesse),
   mode USB ; adb passe par le Wi-Fi pendant ce temps. Commandes via le tube `~/platform-tools/dhu.fifo`
   (`tap x y`, `speed N`, `screenshot fichier.png`). Le Honor cache les logs : journal de l'appli dans
