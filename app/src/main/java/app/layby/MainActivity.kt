@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
         CrashLog.install(this)
         AdBlock.init(this)
         if (isOnCarDisplay()) { showCarScreen(); return }
-        title = "mg3Yaz"
+        title = "CockpitYaz"
         window.decorView.post { CrashLog.showIfAny(this) }
         ui = PhoneUi(this)
         list = ui.page()
@@ -68,12 +68,12 @@ class MainActivity : AppCompatActivity() {
     private fun render() {
         list.removeAllViews()
         val u = ui
-        list.addView(u.title("mg3Yaz", "Connecte-toi ici une seule fois : la voiture garde les mêmes comptes."))
+        list.addView(u.title("CockpitYaz", "Connecte-toi ici une seule fois : la voiture garde les mêmes comptes."))
 
         // On the car
         list.addView(u.section("Sur la voiture"))
         val car = u.card()
-        u.addRow(car, u.row(u.icon(emoji = "⚙️", bg = PhoneUi.ACCENT), "Réglages mg3Yaz",
+        u.addRow(car, u.row(u.icon(emoji = "⚙️", bg = PhoneUi.ACCENT), "Réglages CockpitYaz",
             "Deezer et paroles, économiseur, Maison, poste fixe",
             { startActivity(Intent(this, Mg3SettingsActivity::class.java)) }, u.chevron()))
         val pct = (Prefs.carScale(this) * 100).toInt()
@@ -91,14 +91,14 @@ class MainActivity : AppCompatActivity() {
                 u.pill("Se connecter", PhoneUi.BLUE) { openOnPhone(s) },
                 u.pill("Envoyer", PhoneUi.ACCENT, filled = true) {
                     val ok = CarController.openFromPhone(s.url, s.desktop)
-                    toast(if (ok) "Ouvert sur l'écran de la voiture" else "Ouvre d'abord mg3Yaz sur l'écran de la voiture")
+                    toast(if (ok) "Ouvert sur l'écran de la voiture" else "Ouvre d'abord CockpitYaz sur l'écran de la voiture")
                 }))
         }
         u.addRow(svc, u.row(u.icon(emoji = "＋"), "Ajouter ou retirer des services", "Ou n'importe quel site web",
             { startActivity(Intent(this, ServicesActivity::class.java)) }, u.chevron()))
         list.addView(svc)
 
-        list.addView(u.note("Dans YouTube ou le navigateur, Partager › mg3Yaz ouvre la vidéo sur la voiture. En roulant, l'image se cache et le son continue."))
+        list.addView(u.note("Dans YouTube ou le navigateur, Partager › CockpitYaz ouvre la vidéo sur la voiture. En roulant, l'image se cache et le son continue."))
     }
 
     private fun openLink(url: String) {

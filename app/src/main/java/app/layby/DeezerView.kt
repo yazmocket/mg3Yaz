@@ -116,7 +116,7 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
 
     private fun attach() {
         if (!NowPlaying.hasAccess(context)) {
-            showInfo("Pour suivre Deezer, mg3Yaz a besoin de « l'accès aux notifications ».\n\nSur le téléphone : mg3Yaz → Réglages mg3Yaz → Deezer.")
+            showInfo("Pour suivre Deezer, CockpitYaz a besoin de « l'accès aux notifications ».\n\nSur le téléphone : CockpitYaz → Réglages CockpitYaz → Deezer.")
             return
         }
         val c = NowPlaying.controller(context)

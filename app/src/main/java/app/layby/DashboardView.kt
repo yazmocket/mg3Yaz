@@ -36,18 +36,16 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * mg3Yaz screensaver: your own wallpaper, big clock and date, weather, compass, where you are,
- * a news ticker and your home buttons (Home Assistant / Tuya scenes chosen on the phone).
- * Hidden while driving, like everything else on the car screen.
+ * CockpitYaz home on the car: your wallpaper (its light follows the time of day), big clock and date,
+ * weather, compass, where you are, a calm sentence for the trip, what plays, and big tiles
+ * (services, Claude, phone, podcasts, Deezer, home scenes). Stays in front while driving: sound only.
  */
 class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     companion object {
-        const val DEFAULT_FEED = "https://www.francetvinfo.fr/titres.rss"
         /** The photo chosen on the phone, or else wallpaper.jpg put in the app's folder (adb push). */
         fun wallpaper(c: Context): Uri? = Prefs.sp(c).getString("dash_wall", null)?.let(Uri::parse)
             ?: c.getExternalFilesDir(null)?.let { java.io.File(it, "wallpaper.jpg") }?.takeIf { it.length() > 0 }?.let(Uri::fromFile)
-        fun feed(c: Context): String = Prefs.sp(c).getString("dash_feed", DEFAULT_FEED)!!.ifBlank { DEFAULT_FEED }
 
         private const val ACCENT = 0xFFF2D45C.toInt()       // moon gold
         private const val GLASS = 0xB30A0C14.toInt()        // dark see-through cards (text stays readable on any photo)
@@ -78,9 +76,16 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val coords = label(12f, 0xFFB9BCCB.toInt())
     private val compass = CompassView(ctx)
     private val heading = label(12f, MOON).apply { gravity = Gravity.CENTER }
-    private val news = label(17f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    private val newsSource = label(11f, ACCENT, bold = true).apply { text = "ACTU" ; letterSpacing = 0.15f }
-    private lateinit var newsBar: View
+    private val zen = label(19f).apply {
+        maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+        typeface = Typeface.create("serif", Typeface.ITALIC)
+    }
+    private lateinit var zenBar: View
+    private val clock = TextClock(ctx)
+    private val compassBox = LinearLayout(ctx)
+    private val sky = View(ctx)            // the light of the time of day, over the photo
+    private val stars = StarsView(ctx)     // a few twinkling stars at night
+    private var compact = false
 
     // ---- mosaic: app tiles and the "now playing" bar ----
     /** Set by CarUi: open a service, open Deezer, show the video again (parked). */
@@ -93,7 +98,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     var onPlayPause: (() -> Unit)? = null
     var onNext: (() -> Unit)? = null
 
-    private val tiles = LinearLayout(ctx).apply { gravity = Gravity.BOTTOM }
+    private val tiles = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
     private val tilesScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tiles) }
     private val status = label(14f, Color.WHITE, bold = true).apply {
         background = GradientDrawable().apply { setColor(0xCC000000.toInt()); cornerRadius = dp(16).toFloat() }
@@ -113,8 +118,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private var driving = false
     private var hasVideo = false
 
-    private var headlines: List<String> = emptyList()
-    private var headlineIndex = 0
+    private var sunrise = 7 * 60 + 30    // minutes after midnight, updated with the weather
+    private var sunset = 18 * 60
     private var lastWeatherAt = 0L
     private var lastPlaceAt = 0L
     private var lastLoc: Location? = null
@@ -129,6 +134,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         safe.addView(wall, LayoutParams(MATCH, MATCH))
         addView(shade, LayoutParams(MATCH, MATCH))
         addView(shadeLeft, LayoutParams(MATCH, MATCH))
+        safe.addView(sky, LayoutParams(MATCH, MATCH))
+        safe.addView(stars, LayoutParams(MATCH, MATCH))
         addView(dim, LayoutParams(MATCH, MATCH))
         // Veils so the writing never melts into the photo: darker at the top (clock), and much darker at the
         // bottom (tiles), plus a soft shadow on the left where the clock and date sit.
@@ -145,7 +152,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         val top = LinearLayout(ctx).apply { gravity = Gravity.TOP }
         top.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            addView(TextClock(ctx).apply {
+            addView(clock.apply {
                 format24Hour = "HH:mm"; format12Hour = "HH:mm"
                 textSize = 64f; setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
@@ -156,7 +163,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
             addView(coords)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        top.addView(LinearLayout(ctx).apply {
+        top.addView(compassBox.apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             addView(compass, LinearLayout.LayoutParams(dp(76), dp(76)))
             addView(heading)
@@ -174,14 +181,14 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
 
 
-        // News ticker (hidden while driving)
-        newsBar = LinearLayout(ctx).apply {
+        // The sentence for this trip: a thin gold line, then the words (hidden while driving: no reading)
+        zenBar = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = glass(16); setPadding(dp(16), dp(8), dp(16), dp(8))
-            addView(newsSource, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(12) })
-            addView(news, LinearLayout.LayoutParams(0, WRAP, 1f))
+            background = glass(16); setPadding(dp(16), dp(10), dp(18), dp(10))
+            addView(View(ctx).apply { setBackgroundColor(ACCENT) }, LinearLayout.LayoutParams(dp(3), dp(30)).apply { rightMargin = dp(14) })
+            addView(zen, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        root.addView(newsBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+        root.addView(zenBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
 
         // Now playing: what plays (sound only while driving), play/pause, next, and "show the video" when parked
         nowBar = LinearLayout(ctx).apply {
@@ -214,22 +221,29 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         // Status pill (driving: sound only / speed unknown), centred at the top
         addView(status, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(10) })
 
-        news.text = "Chargement de l'actualité…"
+        zen.text = Zen.now(ctx)
         place.text = "Position…"
         weatherText.text = "Météo…"
     }
 
-    /** While driving: no reading, so the news ticker hides; the rest stays (one glance is enough). */
+    /** While driving: no reading, so the sentence hides; the rest stays (one glance is enough). */
     fun setDriving(driving: Boolean) {
         this.driving = driving
         updateMood()
-        newsBar.visibility = if (driving) GONE else VISIBLE
+        zenBar.visibility = if (driving) GONE else VISIBLE
         nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
     }
 
     /** Keep everything inside the part Android Auto leaves free (its buttons and media card cover the rest). */
     fun setInsets(left: Int, top: Int, right: Int, bottom: Int) {
-        content.setPadding(left + dp(20), top + dp(12), right + dp(20), bottom + dp(12))
+        // Narrow (next to Android Auto's media card or the phone's screen): a lighter layout, same information.
+        val freeW = ((if (width > 0) width else resources.displayMetrics.widthPixels) - left - right) / resources.displayMetrics.density
+        compact = freeW < 900
+        clock.textSize = if (compact) 50f else 64f
+        compassBox.visibility = if (compact) GONE else VISIBLE
+        coords.visibility = if (compact) GONE else VISIBLE
+        zen.textSize = if (compact) 16f else 19f
+        content.setPadding(left + dp(if (compact) 16 else 20), top + dp(12), right + dp(if (compact) 16 else 20), bottom + dp(12))
         safe.setPadding(left, top, right, bottom)
         val lp = status.layoutParams as LayoutParams
         lp.topMargin = top + dp(8); lp.leftMargin = left; lp.rightMargin = right
@@ -247,7 +261,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         buildTiles()
         updateDate()
         startLocation()
-        loadNews()
+        updateSky()
         post(tick)
     }
 
@@ -266,8 +280,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             if (!running) return
             n++
             updateDate()
-            if (n % 8 == 0 && headlines.isNotEmpty()) nextHeadline()
-            if (n % 900 == 0) loadNews() // every 15 minutes
+            if (n % 60 == 0) updateSky()
             if (System.currentTimeMillis() - lastWeatherAt > 20 * 60_000) lastLoc?.let { loadWeather(it) }
             postDelayed(this, 1000)
         }
@@ -308,7 +321,36 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    private fun stopBreathing() { breathing?.cancel(); breathing = null }
+    private fun stopBreathing() { breathing?.cancel(); breathing = null; stars.twinkle(false) }
+
+    /**
+     * The photo's light follows the day: rosy dawn, clear day, golden hour, violet dusk, then a deep blue night
+     * with a few twinkling stars. Changes slowly, minute by minute (sunrise and sunset come with the weather).
+     */
+    private fun updateSky() {
+        val cal = java.util.Calendar.getInstance()
+        val m = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        // Key moments of the day and the colour laid over the photo at each one (alpha in the top byte).
+        val keys = listOf(
+            0 to 0x730A1440, sunrise - 50 to 0x730A1440, sunrise to 0x4DFF8A65, sunrise + 90 to 0x14FFE0B2,
+            sunrise + 180 to 0x00000000, sunset - 120 to 0x00000000, sunset - 40 to 0x40FFB347,
+            sunset + 10 to 0x597A3D9A, sunset + 70 to 0x730A1440, 24 * 60 to 0x730A1440)
+        var color = keys.last().second
+        for (i in 0 until keys.size - 1) {
+            val (a, ca) = keys[i]; val (b, cb) = keys[i + 1]
+            if (m >= a && m < b) { color = blend(ca, cb, (m - a).toFloat() / (b - a).coerceAtLeast(1)); break }
+        }
+        sky.setBackgroundColor(color)
+        val night = m < sunrise - 20 || m > sunset + 50
+        stars.visibility = if (night) VISIBLE else GONE
+        stars.twinkle(night && running)
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        fun ch(x: Int, s: Int) = (x shr s) and 0xFF
+        fun mix(s: Int) = (ch(a, s) + (ch(b, s) - ch(a, s)) * t).toInt().coerceIn(0, 255)
+        return (mix(24) shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
 
     private fun loadWallpaper() {
         val uri = wallpaper(context) ?: run { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f; return }
@@ -340,18 +382,32 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         // Height left for the tiles (minus their name underneath), so the row is never pushed off the screen.
         val areaH = tilesArea?.height ?: 0
         if (areaH <= 0) return
-        var tileH = (areaH - dp(26)).coerceIn(dp(36), dp(140))
-        var tileW = (tileH * 1.35f).toInt()
-        // The whole row fits beside Android Auto's media card: smaller tiles rather than one cut in half.
-        val gap = dp(14)
+        val labelH = dp(26)                      // the name under each tile
+        val gap = dp(if (compact) 10 else 14)
         val freeW = (if (width > 0) width else resources.displayMetrics.widthPixels) - content.paddingLeft - content.paddingRight
-        val count = Sites.load(context).size + 4 + SmartHome.favourites(context).size
-        val fitW = (freeW - gap * (count - 1)) / count.coerceAtLeast(1)
-        if (fitW in dp(48) until tileW) { tileW = fitW; tileH = (tileW / 1.35f).toInt() }
-        val key = "$tileW x $tileH x $count"
+        val count = (Sites.load(context).size + 4 + SmartHome.favourites(context).size).coerceAtLeast(1)
+        // 1) One row of big tiles if they all fit.
+        var rows = 1
+        var tileH = (areaH - labelH).coerceIn(dp(36), dp(140))
+        var tileW = (tileH * 1.35f).toInt()
+        if (count * tileW + gap * (count - 1) > freeW) {
+            // 2) Two rows (e.g. next to the media card), when there's the height for it and the tiles stay big enough.
+            val cols = (count + 1) / 2
+            val h2 = ((areaH - gap) / 2 - labelH).coerceAtMost(dp(120))
+            val w2 = minOf((h2 * 1.35f).toInt(), (freeW - gap * (cols - 1)) / cols)
+            if (h2 >= dp(54) && w2 >= dp(76)) { rows = 2; tileW = w2; tileH = minOf(h2, (w2 / 1.1f).toInt()) }
+            else {
+                // 3) One row that fits the width; past that, it scrolls sideways.
+                val fitW = (freeW - gap * (count - 1)) / count
+                tileW = fitW.coerceAtLeast(dp(72)); tileH = minOf(tileH, (tileW / 1.2f).toInt())
+            }
+        }
+        val perRow = if (rows == 2) (count + 1) / 2 else count
+        val key = "$tileW x $tileH x $count x $rows"
         if (!force && key == lastSize && tiles.childCount > 0) return
         lastSize = key
         tiles.removeAllViews()
+        var row: LinearLayout? = null
         // Dark glass tiles, one thin coloured line at the bottom for each service: sober, readable on any photo.
         fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, icon: Int = 0, click: (View) -> Unit) {
             val pad = (tileH * 0.24f).toInt()
@@ -372,17 +428,22 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 addView(box, LinearLayout.LayoutParams(tileW, tileH))
                 addView(label(14f, bold = true).apply {
                     text = name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+                    textSize = if (tileW < dp(100)) 12f else 14f
                     setPadding(0, dp(6), 0, 0)
                 }, LinearLayout.LayoutParams(tileW, WRAP))
                 setOnClickListener { v -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start(); click(v) }
             }
-            tiles.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) leftMargin = gap })
+            val r = row?.takeIf { it.childCount < perRow } ?: LinearLayout(context).also {
+                tiles.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) topMargin = gap / 2 })
+                row = it
+            }
+            r.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (r.childCount > 0) leftMargin = gap })
         }
         Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
         // Claude greys out once the 1 € cap is reached.
         if (ClaudeAssistant.blocked(context)) {
             tile("Claude", 0xFF4A4D57.toInt(), null, "✳") { showStatus("Claude : limite d'1 € atteinte", 3000) }
-            tiles.getChildAt(tiles.childCount - 1)?.alpha = 0.4f
+            row?.let { it.getChildAt(it.childCount - 1)?.alpha = 0.4f }
         } else tile("Claude", 0xFFD97757.toInt(), null, "✳") { onClaude?.invoke() }
         tile("Téléphone", 0xFF5AA9D6.toInt(), null, null, R.drawable.ms_screen) { onMirror?.invoke() }
         tile("Podcasts", 0xFF9B6BD6.toInt(), null, null, R.drawable.ms_mic) { onPodcasts?.invoke() }
@@ -436,7 +497,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private fun startLocation() {
         if (!hasLocation()) {
             place.text = "Position non autorisée"
-            coords.text = "Sur le téléphone : mg3Yaz → Réglages mg3Yaz → Localisation"
+            coords.text = "Sur le téléphone : CockpitYaz → Réglages CockpitYaz → Localisation"
             weatherText.text = "Météo : il faut la position"
             return
         }
@@ -490,13 +551,19 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private fun loadWeather(loc: Location) {
         lastWeatherAt = System.currentTimeMillis()
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}" +
-            "&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"
+            "&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=1"
         Net.io.execute {
             val r = try { JSONObject(Net.getText(url)) } catch (_: Exception) { null }
             post {
                 if (r == null) { weatherText.text = "Météo indisponible"; return@post }
                 val cur = r.optJSONObject("current") ?: return@post
                 val daily = r.optJSONObject("daily")
+                fun minutes(k: String): Int? {
+                    val hm = daily?.optJSONArray(k)?.optString(0)?.substringAfter('T')?.split(':') ?: return null
+                    return (hm.getOrNull(0)?.toIntOrNull() ?: return null) * 60 + (hm.getOrNull(1)?.toIntOrNull() ?: 0)
+                }
+                minutes("sunrise")?.let { sunrise = it }; minutes("sunset")?.let { sunset = it }
+                updateSky()
                 val code = cur.optInt("weather_code")
                 val day = cur.optInt("is_day", 1) == 1
                 weatherIcon.text = weatherEmoji(code, day)
@@ -529,40 +596,23 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         else -> "—"
     }
 
-    // ---------- news ----------
-
-    private fun loadNews() {
-        val url = feed(context)
-        Net.io.execute {
-            val titles = try {
-                val xml = Net.getText(url)
-                Regex("<item[\\s>].*?<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL).findAll(xml)
-                    .map { clean(it.groupValues[1]) }.filter { it.isNotBlank() }.take(30).toList()
-            } catch (_: Exception) { emptyList() }
-            val source = try { Uri.parse(url).host?.removePrefix("www.")?.substringBefore('.')?.uppercase() } catch (_: Exception) { null }
-            post {
-                if (titles.isEmpty()) { news.text = "Actualité indisponible"; return@post }
-                headlines = titles; headlineIndex = -1
-                newsSource.text = source ?: "ACTU"
-                nextHeadline()
+    /** A few small stars that twinkle slowly over the night sky (drawn ~12 times a second, only at night). */
+    class StarsView(ctx: Context) : View(ctx) {
+        private val rnd = java.util.Random(7)
+        private val pts = List(38) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.55f, 0.6f + rnd.nextFloat() * 1.6f, rnd.nextFloat() * 6.28f) }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        private var t = 0f
+        private var on = false
+        private val frame = object : Runnable { override fun run() { if (!on) return; t += 0.08f; invalidate(); postDelayed(this, 80) } }
+        fun twinkle(v: Boolean) { if (v == on) return; on = v; removeCallbacks(frame); if (v) post(frame) }
+        override fun onDetachedFromWindow() { twinkle(false); super.onDetachedFromWindow() }
+        override fun onDraw(c: Canvas) {
+            val d = resources.displayMetrics.density
+            for (p in pts) {
+                paint.alpha = (90 + 140 * (0.5f + 0.5f * sin(t + p[3]))).toInt().coerceIn(0, 255)
+                c.drawCircle(p[0] * width, p[1] * height, p[2] * d, paint)
             }
         }
-    }
-
-    private fun clean(s: String): String {
-        val raw = s.replace("<![CDATA[", "").replace("]]>", "")
-        // Twice: some feeds encode the entities themselves (&amp;#xE9;).
-        var t = android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
-        if (t.contains("&#") || t.contains("&amp;")) t = android.text.Html.fromHtml(t, android.text.Html.FROM_HTML_MODE_LEGACY).toString()
-        return t.replace('\u00A0', ' ').trim()
-    }
-
-    private fun nextHeadline() {
-        headlineIndex = (headlineIndex + 1) % headlines.size
-        news.animate().alpha(0f).setDuration(250).withEndAction {
-            news.text = headlines[headlineIndex]
-            news.animate().alpha(1f).setDuration(350).start()
-        }.start()
     }
 
     /** A simple compass rose that turns so the arrow points to where the car is heading. */

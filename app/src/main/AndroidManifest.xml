@@ -47,7 +47,7 @@
     </queries>
 
     <application
-        android:label="mg3Yaz"
+        android:label="CockpitYaz"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.CarHub"
@@ -83,33 +83,6 @@
             </intent-filter>
         </service>
 
-        <!-- Live TV on the phone: its own icon in the phone's app drawer -->
-        <activity
-            android:name=".tv.PhoneLiveTvActivity"
-            android:exported="true"
-            android:taskAffinity="app.layby.livetv"
-            android:label="mg3Yaz TV"
-            android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
-
-        <!-- Recordings -->
-        <service
-            android:name=".tv.TvRecordService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <receiver
-            android:name=".tv.TvRecordReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-            </intent-filter>
-        </receiver>
-
-        <activity
-            android:name=".ScreensaverActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape" />
-
         <!-- Phone screen on the car display -->
         <activity
             android:name=".MirrorActivity"
@@ -121,28 +94,10 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
-        <!-- Chromecast -->
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="app.layby.tv.CastOptionsProvider" />
-
-        <activity
-            android:name=".tv.PhoneTvActivity"
-            android:exported="false" />
-
         <activity
             android:name=".ServicesActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".PhoneAppsActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".ScreensaverSettingsActivity"
-            android:exported="false" />
 
         <activity
             android:name=".PhoneWebActivity"
@@ -154,16 +109,12 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-        <activity android:name=".TeamsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".TilesActivity" android:exported="false" />
-        <activity android:name=".HelpActivity" android:exported="false" />
-        <activity android:name=".SpaceshipActivity" android:exported="false" android:screenOrientation="sensorLandscape" />
 
         <!-- Share › mg3Yaz from any app: opens the link on the car screen -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
-            android:label="mg3Yaz · on the car"
+            android:label="CockpitYaz · sur la voiture"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
@@ -178,7 +129,7 @@
         <service
             android:name=".NowPlayingService"
             android:exported="true"
-            android:label="mg3Yaz · Deezer et paroles"
+            android:label="CockpitYaz · Deezer et paroles"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

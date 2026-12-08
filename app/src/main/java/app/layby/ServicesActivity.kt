@@ -100,7 +100,7 @@ class ServicesActivity : AppCompatActivity() {
                 .setNegativeButton("Annuler", null).show()
         }, u.chevron()))
         col.addView(other)
-        col.addView(u.note("mg3Yaz ouvre le site web de chaque service, comme un favori. Certains limitent la qualité d'image dans les applis, et quelques-uns refusent de lire."))
+        col.addView(u.note("CockpitYaz ouvre le site web de chaque service, comme un favori. Certains limitent la qualité d'image dans les applis, et quelques-uns refusent de lire."))
         if (first) {
             col.addView(u.space(16))
             col.addView(u.bigButton("Terminé") {
@@ -167,7 +167,7 @@ class ServicesActivity : AppCompatActivity() {
 
     private fun confirmReset(s: Site) {
         AlertDialog.Builder(this).setTitle("Se déconnecter de ${s.name} ?")
-            .setMessage("Tu seras déconnecté de ${s.name} dans mg3Yaz et ses données seront effacées. Les autres services ne changent pas. Ensuite, touche Se connecter sur l'écran d'accueil.")
+            .setMessage("Tu seras déconnecté de ${s.name} dans CockpitYaz et ses données seront effacées. Les autres services ne changent pas. Ensuite, touche Se connecter sur l'écran d'accueil.")
             .setPositiveButton("Se déconnecter") { _, _ ->
                 resetSignIn(s.host)
                 Toast.makeText(this, "Déconnecté de ${s.name}. Reconnecte-toi depuis l'écran d'accueil.", Toast.LENGTH_LONG).show()

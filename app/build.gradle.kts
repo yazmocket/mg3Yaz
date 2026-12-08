@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 25
-        versionName = "3.0-mg3"
+        versionName = "4.0"
     }
 
     // Release signing: the key is never stored in the repository. GitHub Actions passes it in from
@@ -49,14 +49,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
-    // Live TV: player (HLS + MPEG-TS) and background checks of the sources
+    // Podcast player
     implementation("androidx.media3:media3-exoplayer:1.4.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
-    // Subtitles on screen, and Chromecast
-    implementation("androidx.media3:media3-ui:1.4.1")
-    implementation("com.google.android.gms:play-services-cast-framework:21.5.0")
-    implementation("androidx.mediarouter:mediarouter:1.7.0")
 }
 
 // Convenience: running the unit-test task in Android Studio also produces the installable APK

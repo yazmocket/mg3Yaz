@@ -45,7 +45,7 @@ import androidx.lifecycle.LifecycleOwner
 class CarHubService : CarAppService() {
     // Personal sideloaded app: accept any Android Auto host.
     override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-    override fun onCreateSession(): Session { CrashLog.install(this); DebugLog.init(this); DebugLog.log("car session start"); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
+    override fun onCreateSession(): Session { CrashLog.install(this); DebugLog.init(this); DebugLog.log("car session start"); Zen.next(this); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
 }
 
 class CarHubSession : Session() {
@@ -215,7 +215,7 @@ class YouTubeScreen(carContext: CarContext, private val query: String?) : Screen
                 .setOnClickListener { screenManager.push(YouTubeSearchScreen(carContext)) }.build()).build())
         val list = videos ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
-        if (list.isEmpty()) items.setNoItemsMessage(error ?: if (query == null) "Connecte-toi à YouTube sur le téléphone (mg3Yaz → Se connecter), ou fais une recherche." else "Aucun résultat")
+        if (list.isEmpty()) items.setNoItemsMessage(error ?: if (query == null) "Connecte-toi à YouTube sur le téléphone (CockpitYaz → Se connecter), ou fais une recherche." else "Aucun résultat")
         list.forEach { v ->
             items.addItem(row(v.title, listOf(v.channel, v.length).filter { it.isNotBlank() }.joinToString(" · "),
                 RowImages.icon(carContext, v.thumb, this)) { play(v) })
@@ -243,7 +243,7 @@ class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
     private var busy = false
 
     private fun talk() {
-        if (!ClaudeAssistant.hasKey(carContext)) { state = "Ajoute ta clé sur le téléphone : Réglages mg3Yaz → Claude."; invalidate(); return }
+        if (!ClaudeAssistant.hasKey(carContext)) { state = "Ajoute ta clé sur le téléphone : Réglages CockpitYaz → Claude."; invalidate(); return }
         if (busy) return
         ClaudeAssistant.listen(carContext,
             onListening = { title = "Je t'écoute…"; state = "Parle maintenant."; invalidate() },
@@ -293,7 +293,7 @@ class PodcastsScreen(carContext: CarContext) : Screen(carContext) {
                 .setOnClickListener { screenManager.push(EpisodesScreen(carContext, s)) }.build())
         }
         if (subs.isEmpty() && PodcastPlayer.last(carContext) == null)
-            items.setNoItemsMessage("Ajoute tes podcasts sur le téléphone : mg3Yaz → Réglages mg3Yaz → Podcasts")
+            items.setNoItemsMessage("Ajoute tes podcasts sur le téléphone : CockpitYaz → Réglages CockpitYaz → Podcasts")
         return ListTemplate.Builder().setTitle("Podcasts").setHeaderAction(Action.BACK).setSingleList(items.build()).build()
     }
 }
@@ -346,7 +346,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val list = scenes ?: return b.setLoading(true).build()
         val items = ItemList.Builder()
         when {
-            !SmartHome.configured(carContext) -> items.setNoItemsMessage("Ajoute Home Assistant ou Tuya sur le téléphone : mg3Yaz → Réglages mg3Yaz → Maison")
+            !SmartHome.configured(carContext) -> items.setNoItemsMessage("Ajoute Home Assistant ou Tuya sur le téléphone : CockpitYaz → Réglages CockpitYaz → Maison")
             list.isEmpty() -> items.setNoItemsMessage(error ?: "Aucune scène trouvée")
         }
         list.forEach { s ->

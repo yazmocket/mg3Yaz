@@ -31,7 +31,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Réglages mg3Yaz"
+        title = "Réglages CockpitYaz"
         ui = PhoneUi(this)
         list = ui.page()
     }
@@ -49,7 +49,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 11)
         }
         !hasAlways() -> ui.pill("Toujours autoriser", PhoneUi.ACCENT, filled = true) {
-            toast("Choisis « Toujours autoriser » pour mg3Yaz")
+            toast("Choisis « Toujours autoriser » pour CockpitYaz")
             requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 12)
         }
         else -> ui.status("OK", PhoneUi.GREEN)
@@ -58,7 +58,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
     private fun render() {
         val u = ui
         list.removeAllViews()
-        list.addView(u.title("mg3Yaz", "Ce qui s'affiche sur l'écran de la voiture"))
+        list.addView(u.title("CockpitYaz", "Ce qui s'affiche sur l'écran de la voiture"))
 
         // Video sites
         list.addView(u.section("Sites vidéo"))
@@ -73,7 +73,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
         val carSpeed = "com.google.android.gms.permission.CAR_SPEED"
         val hasSpeed = ContextCompat.checkSelfPermission(this, carSpeed) == PackageManager.PERMISSION_GRANTED
         u.addRow(sp, u.row(u.icon(emoji = "🚗"), "Vitesse de la voiture",
-            if (hasSpeed) "Autorisée : l'image s'affiche dès que la voiture est arrêtée" else "À autoriser : sans elle, mg3Yaz ne sait pas si tu roules", null,
+            if (hasSpeed) "Autorisée : l'image s'affiche dès que la voiture est arrêtée" else "À autoriser : sans elle, CockpitYaz ne sait pas si tu roules", null,
             if (hasSpeed) u.status("OK", PhoneUi.GREEN) else u.pill("Autoriser", PhoneUi.ACCENT, filled = true) { requestPermissions(arrayOf(carSpeed), 13) }))
         list.addView(sp)
 
@@ -125,13 +125,13 @@ class Mg3SettingsActivity : AppCompatActivity() {
         val dz = u.card()
         val access = NowPlaying.hasAccess(this)
         u.addRow(dz, u.row(u.icon(emoji = "🎵", bg = 0xFFA238FF.toInt()), "Accès aux notifications",
-            if (access) "Activé : mg3Yaz suit ce que joue Deezer" else "À activer pour suivre Deezer et afficher les paroles", null,
+            if (access) "Activé : CockpitYaz suit ce que joue Deezer" else "À activer pour suivre Deezer et afficher les paroles", null,
             if (access) u.status("OK", PhoneUi.GREEN) else u.pill("Activer", PhoneUi.BLUE, filled = true) { NowPlaying.openAccessSettings(this) }))
         if (!Deezer.isInstalled(this)) u.addRow(dz, u.row(null, "Deezer n'est pas installé", "Installe Deezer depuis le Play Store"))
         list.addView(dz)
 
         // Screensaver
-        list.addView(u.section("Économiseur"))
+        list.addView(u.section("Écran d'accueil de la voiture"))
         val sv = u.card()
         val wall = DashboardView.wallpaper(this)
         u.addRow(sv, u.row(u.icon(emoji = "🖼️"), "Fond d'écran", if (wall != null) "Ton image" else "Ciel de nuit par défaut", null,
@@ -140,8 +140,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
         u.addRow(sv, u.row(u.icon(emoji = "📍"), "Localisation",
             if (hasAlways()) "Autorisée : météo, boussole et position" else "Pour la météo, la boussole, la position et le poste fixe. Choisis « Toujours autoriser »", null,
             locationPill()))
-        u.addRow(sv, u.row(u.icon(emoji = "📰"), "Fil d'actualité", DashboardView.feed(this),
-            { ask("Adresse du flux RSS", DashboardView.feed(this), "Vide = franceinfo") { Prefs.sp(this).edit().putString("dash_feed", it.trim()).apply(); render() } }, u.chevron()))
+        u.addRow(sv, u.row(u.icon(emoji = "🌿"), "Phrase du jour", "Une nouvelle phrase zen à chaque fois que tu montes dans la voiture : « ${Zen.preview(this)} »"))
         list.addView(sv)
 
         // Home
@@ -152,7 +151,7 @@ class Mg3SettingsActivity : AppCompatActivity() {
         u.addRow(hm, u.row(u.icon(emoji = "🔌"), "Tuya (cloud)", if (SmartHome.hasTuya(this)) "Configuré · maison ${SmartHome.tuyaHome(this)}" else "Access ID, Secret, région, ID de la maison",
             { editTuya() }, u.chevron()))
         val favs = SmartHome.favourites(this)
-        u.addRow(hm, u.row(u.icon(emoji = "⭐"), "Boutons sur l'économiseur",
+        u.addRow(hm, u.row(u.icon(emoji = "⭐"), "Boutons sur l'écran d'accueil",
             if (favs.isEmpty()) "Choisis jusqu'à 6 scènes" else favs.joinToString(" · ") { it.name },
             { pickFavourites() }, u.chevron()))
         list.addView(hm)

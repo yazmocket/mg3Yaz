@@ -154,15 +154,6 @@ object CarController {
     /** Set by the car screen: closes CarHub so Android Auto shows the app that's now playing. */
     var leaveApp: (() -> Unit)? = null
 
-    /** "Switch to Spotify": pause the page, start Spotify, then step out of the way. */
-    fun switchToSpotify() {
-        val u = ui ?: return
-        u.pauseAll()
-        Spotify.play(u.context.applicationContext)
-        // Give Spotify a moment to start, then close CarHub on the car screen.
-        handler.postDelayed({ leaveApp?.invoke() }, 900)
-    }
-
     /** From the phone's "On car" button. */
     /** Set by the car's native menu: opens a page in a player screen (from the phone or Share › mg3Yaz). */
     var openRequest: ((String, Boolean) -> Unit)? = null

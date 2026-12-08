@@ -14,7 +14,7 @@ class PhoneWebActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = intent.getStringExtra("name") ?: "mg3Yaz"
+        title = intent.getStringExtra("name") ?: "CockpitYaz"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         val root = FrameLayout(this)

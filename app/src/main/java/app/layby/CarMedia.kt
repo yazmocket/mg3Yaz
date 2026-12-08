@@ -43,7 +43,7 @@ object CarMedia {
 
     private fun ensure(c: Context) {
         if (session != null) return
-        session = MediaSession(c.applicationContext, "mg3Yaz").apply {
+        session = MediaSession(c.applicationContext, "CockpitYaz").apply {
             setCallback(object : MediaSession.Callback() {
                 // A podcast playing in mg3Yaz takes the buttons; otherwise the web page on the car screen.
                 override fun onPlay() { if (PodcastPlayer.active) PodcastPlayer.play() else CarController.ui?.mediaPlayPause(wantPlaying = true) }
@@ -73,7 +73,7 @@ object CarMedia {
                         CarController.pendingLink = site.url to site.desktop
                         setPlaybackState(PlaybackState.Builder()
                             .setState(PlaybackState.STATE_ERROR, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
-                            .setErrorMessage("Ouvre mg3Yaz une fois sur l'écran, puis reviens ici")
+                            .setErrorMessage("Ouvre CockpitYaz une fois sur l'écran, puis reviens ici")
                             .setActions(ACTIONS).build())
                         lastPlaying = false; lastTitle = "\u0000"
                     }
@@ -81,7 +81,7 @@ object CarMedia {
             })
             setPlaybackState(PlaybackState.Builder().setActions(ACTIONS)
                 .setState(PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
-            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "mg3Yaz").build())
+            setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "CockpitYaz").build())
             isActive = true
         }
     }
@@ -100,7 +100,7 @@ object CarMedia {
     /** Update the card now (a podcast started or paused). */
     fun refresh() { lastTitle = "\u0000"; if (PodcastPlayer.active) setState(PodcastPlayer.isPlaying, PodcastPlayer.current?.title ?: "", PodcastPlayer.showTitle) }
 
-    private fun setState(playing: Boolean, title: String, artist: String = "mg3Yaz") {
+    private fun setState(playing: Boolean, title: String, artist: String = "CockpitYaz") {
         val s = session ?: return
         if (playing == lastPlaying && title == lastTitle) return
         lastPlaying = playing; lastTitle = title
@@ -109,8 +109,8 @@ object CarMedia {
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
             .build())
         s.setMetadata(MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "mg3Yaz" })
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist.ifBlank { "mg3Yaz" })
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "CockpitYaz" })
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist.ifBlank { "CockpitYaz" })
             .build())
         // mg3Yaz is a media source in Android Auto: stay active so its card stays next to Maps.
         s.isActive = true

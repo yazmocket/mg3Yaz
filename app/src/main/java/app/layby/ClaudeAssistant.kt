@@ -17,7 +17,7 @@ import java.util.Locale
 
 /**
  * Claude as a voice assistant on the car screen: you speak, Claude answers out loud (short answers made
- * for driving). Uses your own Anthropic API key, entered on the phone (Réglages mg3Yaz → Claude) and kept
+ * for driving). Uses your own Anthropic API key, entered on the phone (Réglages CockpitYaz → Claude) and kept
  * on the phone only. The conversation lasts while mg3Yaz is open on the car.
  */
 object ClaudeAssistant {
@@ -41,7 +41,7 @@ object ClaudeAssistant {
 
     private fun system(): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.FRANCE).format(Date())
-        return "Tu es Claude, l'assistant vocal de Yaz dans sa voiture (une MG3, via l'appli mg3Yaz sur Android Auto). " +
+        return "Tu es Claude, l'assistant vocal de Yaz dans sa voiture (une MG3, via l'appli CockpitYaz sur Android Auto). " +
             "Nous sommes le $now, Yaz habite à Avignon. Réponds en français, à l'oral : 1 à 3 phrases courtes, " +
             "sans listes, sans markdown, sans emoji, faciles à écouter en conduisant. Si une réponse demande de lire " +
             "ou de regarder l'écran longtemps, propose d'y revenir à l'arrêt. Tu n'as pas accès à Internet ni au téléphone : " +
@@ -50,7 +50,7 @@ object ClaudeAssistant {
 
     /** Asks Claude; returns the answer text. Network: call off the main thread. Throws with a readable message. */
     fun ask(c: Context, question: String): String {
-        if (blocked(c)) throw Exception("Limite d'1 € atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages mg3Yaz.")
+        if (blocked(c)) throw Exception("Limite d'1 € atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages CockpitYaz.")
         val msgs = JSONArray()
         history.takeLast(10).forEach { (role, text) -> msgs.put(JSONObject().put("role", role).put("content", text)) }
         msgs.put(JSONObject().put("role", "user").put("content", question))
@@ -68,7 +68,7 @@ object ClaudeAssistant {
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
             when (code) {
                 in 200..299 -> {}
-                401 -> throw Exception("Clé API refusée. Vérifie-la dans Réglages mg3Yaz → Claude.")
+                401 -> throw Exception("Clé API refusée. Vérifie-la dans Réglages CockpitYaz → Claude.")
                 429 -> throw Exception("Trop de questions d'un coup, réessaie dans un instant.")
                 else -> throw Exception("Claude ne répond pas (erreur $code).")
             }
@@ -116,7 +116,7 @@ object ClaudeAssistant {
                 if (t.isBlank()) onError("Je n'ai rien entendu.") else onText(t)
             }
             override fun onError(error: Int) = onError(when (error) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Autorise le micro : Réglages mg3Yaz → Claude."
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Autorise le micro : Réglages CockpitYaz → Claude."
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Je n'ai rien entendu."
                 SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Pas de réseau pour la reconnaissance vocale."
                 else -> "Le micro n'a pas marché, réessaie."

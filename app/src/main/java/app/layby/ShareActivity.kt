@@ -28,7 +28,7 @@ class ShareActivity : Activity() {
                 Toast.makeText(this, "Ouvert sur l'écran de la voiture", Toast.LENGTH_SHORT).show()
             } else {
                 CarController.pendingLink = u to desktop
-                Toast.makeText(this, "Ça s'ouvrira dès que mg3Yaz sera sur l'écran de la voiture", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Ça s'ouvrira dès que CockpitYaz sera sur l'écran de la voiture", Toast.LENGTH_LONG).show()
             }
         }
         finish()
