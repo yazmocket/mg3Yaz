@@ -44,16 +44,19 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     companion object {
         const val DEFAULT_FEED = "https://www.francetvinfo.fr/titres.rss"
+        /** The photo chosen on the phone, or else wallpaper.jpg put in the app's folder (adb push). */
         fun wallpaper(c: Context): Uri? = Prefs.sp(c).getString("dash_wall", null)?.let(Uri::parse)
+            ?: c.getExternalFilesDir(null)?.let { java.io.File(it, "wallpaper.jpg") }?.takeIf { it.length() > 0 }?.let(Uri::fromFile)
         fun feed(c: Context): String = Prefs.sp(c).getString("dash_feed", DEFAULT_FEED)!!.ifBlank { DEFAULT_FEED }
 
-        private const val ACCENT = 0xFFFF9A3C.toInt()       // pumpkin orange
-        private const val GLASS = 0x8C0B0E1A.toInt()        // dark see-through cards
+        private const val ACCENT = 0xFFF2D45C.toInt()       // moon gold
+        private const val GLASS = 0xB30A0C14.toInt()        // dark see-through cards (text stays readable on any photo)
+        private const val TILE = 0xA60E111B.toInt()         // tiles: dark glass, the photo shows through a little
         private const val MOON = 0xFFE8E6D9.toInt()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun glass(r: Int = 22) = GradientDrawable().apply { setColor(GLASS); cornerRadius = dp(r).toFloat(); setStroke(dp(1), 0x33FFFFFF) }
+    private fun glass(r: Int = 22) = GradientDrawable().apply { setColor(GLASS); cornerRadius = dp(r).toFloat(); setStroke(dp(1), 0x26FFFFFF) }
     private fun label(size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(context).apply {
         textSize = size; setTextColor(color); typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.create("sans-serif-light", Typeface.NORMAL)
         setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
@@ -65,6 +68,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val safe = FrameLayout(ctx)
     private lateinit var content: LinearLayout
     private val shade = View(ctx)
+    private val shadeLeft = View(ctx)
+    private val dim = View(ctx).apply { setBackgroundColor(Color.BLACK); alpha = 0f }
     private val date = label(20f, MOON)
     private val weatherIcon = label(38f)
     private val weatherTemp = label(32f, bold = true)
@@ -122,8 +127,14 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         addView(safe, LayoutParams(MATCH, MATCH))
         safe.addView(wall, LayoutParams(MATCH, MATCH))
         addView(shade, LayoutParams(MATCH, MATCH))
+        addView(shadeLeft, LayoutParams(MATCH, MATCH))
+        addView(dim, LayoutParams(MATCH, MATCH))
+        // Veils so the writing never melts into the photo: darker at the top (clock), and much darker at the
+        // bottom (tiles), plus a soft shadow on the left where the clock and date sit.
         shade.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x66000000, 0x11000000, 0xCC000000.toInt()))
+            intArrayOf(0x8C000000.toInt(), 0x26000000, 0x33000000, 0xE6000000.toInt()))
+        shadeLeft.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0x99000000.toInt(), 0x33000000, 0x00000000))
 
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(16), dp(24), dp(14)) }
         content = root
@@ -210,6 +221,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     /** While driving: no reading, so the news ticker hides; the rest stays (one glance is enough). */
     fun setDriving(driving: Boolean) {
         this.driving = driving
+        updateMood()
         newsBar.visibility = if (driving) GONE else VISIBLE
         nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
     }
@@ -230,6 +242,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         if (running) return
         running = true
         loadWallpaper()
+        startBreathing()
         buildTiles()
         updateDate()
         startLocation()
@@ -239,6 +252,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     fun stop() {
         running = false
+        stopBreathing()
         removeCallbacks(tick)
         stopLocation()
     }
@@ -266,6 +280,35 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     // ---------- wallpaper ----------
 
+    private var playingNow = false
+    private var breathing: android.animation.ValueAnimator? = null
+
+    /**
+     * The photo moves with what's on screen: a slow breath at rest, a gentle zoom toward the top of the picture
+     * while something plays, and darker while driving (only a glance at the screen then).
+     */
+    private fun updateMood() {
+        val target = when { driving -> 1.03f; playingNow -> 1.09f; else -> 1f }
+        safe.pivotX = safe.width * 0.42f; safe.pivotY = safe.height * 0.32f
+        safe.animate().scaleX(target).scaleY(target).setDuration(1800).start()
+        dim.animate().alpha(when { driving -> 0.35f; playingNow -> 0.15f; else -> 0f }).setDuration(900).start()
+    }
+
+    private fun startBreathing() {
+        if (breathing != null) return
+        breathing = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 22_000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener { a ->
+                val f = a.animatedValue as Float
+                wall.translationX = (f - 0.5f) * dp(18); wall.translationY = (0.5f - f) * dp(8)
+            }
+            start()
+        }
+    }
+
+    private fun stopBreathing() { breathing?.cancel(); breathing = null }
+
     private fun loadWallpaper() {
         val uri = wallpaper(context) ?: run { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f; return }
         Net.io.execute {
@@ -279,7 +322,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             // A tiny copy, stretched: a cheap, soft blur for the edges.
             val blur = bmp?.let { try { android.graphics.Bitmap.createScaledBitmap(it, 32, (32f * it.height / it.width).toInt().coerceAtLeast(8), true) } catch (_: Exception) { null } }
             post {
-                if (bmp != null) { wall.setImageBitmap(bmp); wallFill.background = null; wallFill.alpha = 0.55f; wallFill.setImageBitmap(blur) }
+                if (bmp != null) { wall.setImageBitmap(bmp); wallFill.background = null; wallFill.alpha = 0.55f; wallFill.setImageBitmap(blur); post { updateMood() } }
                 else { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f }
             }
         }
@@ -308,14 +351,19 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         if (!force && key == lastSize && tiles.childCount > 0) return
         lastSize = key
         tiles.removeAllViews()
-        fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, click: (View) -> Unit) {
-            val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(14), dp(14), dp(14), dp(14)) }
-            val big = label(34f).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
+        // Dark glass tiles, one thin coloured line at the bottom for each service: sober, readable on any photo.
+        fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, icon: Int = 0, click: (View) -> Unit) {
+            val pad = (tileH * 0.24f).toInt()
+            val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(pad, pad, pad, pad) }
+            val big = label(30f, MOON).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
+            if (icon != 0) { img.setImageResource(icon); img.setColorFilter(MOON); big.visibility = GONE }
+            val line = View(context).apply { setBackgroundColor(color) }
             val box = FrameLayout(context).apply {
-                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(20).toFloat() }
+                background = GradientDrawable().apply { setColor(TILE); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x2EFFFFFF) }
                 clipToOutline = true
                 addView(big, LayoutParams(MATCH, MATCH))
                 addView(img, LayoutParams(MATCH, MATCH))
+                addView(line, LayoutParams(MATCH, dp(3), Gravity.BOTTOM))
             }
             if (iconUrl != null) Images.load(iconUrl, img) { big.visibility = GONE }
             val col = LinearLayout(context).apply {
@@ -334,12 +382,12 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         if (ClaudeAssistant.blocked(context)) {
             tile("Claude", 0xFF4A4D57.toInt(), null, "✳") { showStatus("Claude : limite d'1 € atteinte", 3000) }
             tiles.getChildAt(tiles.childCount - 1)?.alpha = 0.4f
-        } else tile("Claude", 0xFFC8643C.toInt(), null, "✳") { onClaude?.invoke() }
-        tile("Téléphone", 0xFF2F6E8C.toInt(), null, "📱") { onMirror?.invoke() }
-        tile("Podcasts", 0xFF7A3FB0.toInt(), null, "🎙") { onPodcasts?.invoke() }
-        tile("Deezer", 0xFFA238FF.toInt(), null, "🎵") { onDeezer?.invoke() }
+        } else tile("Claude", 0xFFD97757.toInt(), null, "✳") { onClaude?.invoke() }
+        tile("Téléphone", 0xFF5AA9D6.toInt(), null, null, R.drawable.ms_screen) { onMirror?.invoke() }
+        tile("Podcasts", 0xFF9B6BD6.toInt(), null, null, R.drawable.ms_mic) { onPodcasts?.invoke() }
+        tile("Deezer", 0xFFA238FF.toInt(), null, null, R.drawable.ms_music) { onDeezer?.invoke() }
         SmartHome.favourites(context).forEach { sc ->
-            tile(sc.name, 0xFF2C3550.toInt(), null, sc.emoji) { v ->
+            tile(sc.name, ACCENT, null, sc.emoji) { v ->
                 v.alpha = 0.5f
                 Net.io.execute {
                     val ok = try { SmartHome.trigger(context, sc); true } catch (_: Exception) { false }
@@ -369,6 +417,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     /** What plays: title (blank = nothing), whether it's playing, whether there's a video to show again. */
     fun setNowPlaying(title: String, playing: Boolean, video: Boolean) {
         hasVideo = video
+        playingNow = title.isNotBlank()
+        updateMood()
         nowBar.visibility = if (title.isBlank()) GONE else VISIBLE
         nowTitle.text = title
         nowSub.text = if (driving) "Son seul pendant la conduite" else if (video) "À l'arrêt : la vidéo est prête" else ""

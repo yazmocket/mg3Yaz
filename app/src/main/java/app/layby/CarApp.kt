@@ -145,7 +145,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
             Action.Builder().setIcon(carIcon(carContext, res)).setOnClickListener { onClick() }.build()
         val strip = ActionStrip.Builder()
             .addAction(act(R.drawable.ic_home) { CarController.home() })
-            .addAction(Action.Builder().setTitle("⏯").setOnClickListener { CarController.playPause() }.build())
+            .addAction(act(R.drawable.ic_play_pause) { CarController.playPause() })
             .addAction(act(R.drawable.ic_fullscreen) { CarController.toggleFill() })
             .addAction(act(R.drawable.ic_keyboard) { CarController.openKeyboard?.invoke() })
             .build()
@@ -263,7 +263,7 @@ class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     override fun onGetTemplate(): Template {
-        val talkAction = Action.Builder().setTitle("🎤 Parler").setOnClickListener { talk() }.build()
+        val talkAction = Action.Builder().setTitle("Parler").setOnClickListener { talk() }.build()
         val b = MessageTemplate.Builder(state.take(600))
             .setTitle(title.take(80))
             .setHeaderAction(Action.BACK)

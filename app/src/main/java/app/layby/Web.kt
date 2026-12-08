@@ -70,6 +70,7 @@ object WebSetup {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
         web.addJavascriptInterface(WatchBridge(appContext), "CarHubBridge")
+        Consent.install(web)
     }
 
     /** YouTube TV (youtube.com/tv): look like a Samsung TV so YouTube shows its TV version. */
@@ -153,6 +154,7 @@ class CarHubWebClient : WebViewClient() {
         view.evaluateJavascript(Js.WATCH_TRACKER, null)
         view.evaluateJavascript(Js.KEYBOARD_HOOK, null) // does nothing outside the car screen
         TizenTube.inject(view) // only on youtube.com/tv
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) Consent.runNow(view)
         CookieManager.getInstance().flush()
     }
 }
