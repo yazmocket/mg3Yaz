@@ -1,6 +1,9 @@
 package app.layby
 
 import android.content.Intent
+import android.net.Uri
+import org.json.JSONObject
+import androidx.car.app.ScreenManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -104,9 +107,9 @@ private fun badge(text: String, color: Int): Bitmap {
 }
 
 /**
- * mg3Yaz on the car: one screen. The mosaic home (photo, clock, weather, compass, news, big tiles) is drawn
- * on the surface; a tile opens the video when stopped, and only its sound while driving (the mosaic stays).
- * Buttons: home, play/pause, full screen, keyboard; "sound only" by hand next to the map buttons.
+ * CockpitYaz on the car: one screen. The mosaic (photo, clock, weather, compass, zen sentence, big tiles) is
+ * drawn on the surface; a tile opens the video when stopped, and only its sound while driving (the mosaic stays).
+ * Buttons: home, play/pause, full screen, keyboard; next to the map buttons: "sound only", Claude, home scenes.
  */
 class MainScreen(carContext: CarContext) : Screen(carContext) {
     init {
@@ -160,6 +163,8 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
                         } else CarController.toggleManualAudio()
                         invalidate()
                     }.build())
+                // Claude by voice: one press, it listens (works while driving: nothing to read)
+                .addAction(Action.Builder().setIcon(carIcon(carContext, R.drawable.ic_claude)).setOnClickListener { screenManager.push(ClaudeScreen(carContext)) }.build())
                 .addAction(Action.Builder().setIcon(carIcon(carContext, R.drawable.ic_lightbulb)).setOnClickListener { screenManager.push(HomeScreen(carContext)) }.build())
                 .addAction(Action.PAN).build())
             .setPanModeListener { }
@@ -238,43 +243,142 @@ class YouTubeSearchScreen(carContext: CarContext) : Screen(carContext) {
 
 /** Claude, voice assistant: tap "Parler", ask out loud, the answer is read out (and shown, short). */
 class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
-    private var state = "Touche « Parler » et pose ta question."
+    private var state = "Je t'écoute…"
     private var title = "Claude"
     private var busy = false
+    private var listening = false
+
+    init {
+        // Opening Claude is enough: it listens straight away (hands on the wheel).
+        Net.main.post { talk() }
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) { ClaudeAssistant.stopListening() }
+        })
+    }
 
     private fun talk() {
-        if (!ClaudeAssistant.hasKey(carContext)) { state = "Ajoute ta clé sur le téléphone : Réglages CockpitYaz → Claude."; invalidate(); return }
+        if (!ClaudeAssistant.hasKey(carContext)) { title = "Claude"; state = "Ajoute ta clé sur le téléphone : Réglages CockpitYaz → Claude."; invalidate(); return }
+        if (ClaudeAssistant.blocked(carContext)) { title = "Claude en pause"; state = "Limite d'1 € atteinte. Remise à zéro dans Réglages CockpitYaz → Claude."; invalidate(); return }
         if (busy) return
         ClaudeAssistant.listen(carContext,
-            onListening = { title = "Je t'écoute…"; state = "Parle maintenant."; invalidate() },
-            onError = { e -> title = "Claude"; state = e; invalidate() },
+            onListening = { listening = true; title = "Je t'écoute…"; state = "Parle maintenant."; invalidate() },
+            onError = { e -> listening = false; title = "Claude"; state = e; invalidate() },
             onText = { q ->
-                busy = true; title = "« $q »"; state = "Je réfléchis…"; invalidate()
+                listening = false; busy = true; title = "« $q »"; state = "Je réfléchis…"; invalidate()
                 Net.io.execute {
-                    val r = runCatching { ClaudeAssistant.ask(carContext, q) }
+                    val r = runCatching { ClaudeAssistant.ask(carContext, q, ClaudeActions(carContext, screenManager)) }
                     Net.main.post {
                         busy = false
                         state = r.getOrElse { it.message ?: "Erreur" }
                         invalidate()
-                        ClaudeAssistant.speak(carContext, state)
+                        // A question back → listen again by itself once it has been said.
+                        val again = r.isSuccess && state.trimEnd().endsWith("?")
+                        ClaudeAssistant.speak(carContext, state) { if (again && screenManager.top === this) talk() }
                     }
                 }
             })
     }
 
     override fun onGetTemplate(): Template {
-        val talkAction = Action.Builder().setTitle("Parler").setOnClickListener { talk() }.build()
         val b = MessageTemplate.Builder(state.take(600))
             .setTitle(title.take(80))
             .setHeaderAction(Action.BACK)
-            .addAction(talkAction)
+            .setIcon(carIcon(carContext, R.drawable.ic_claude))
+            .addAction(Action.Builder().setTitle(if (listening) "J'écoute…" else "Parler").setOnClickListener { talk() }.build())
         if (ClaudeAssistant.history.isNotEmpty())
             b.addAction(Action.Builder().setTitle("Nouvelle conversation").setOnClickListener {
-                ClaudeAssistant.history.clear(); ClaudeAssistant.stopSpeaking(); title = "Claude"; state = "Touche « Parler » et pose ta question."; invalidate()
+                ClaudeAssistant.history.clear(); ClaudeAssistant.stopSpeaking(); talk()
             }.build())
         if (busy) b.setLoading(true)
         return b.build()
     }
+}
+
+/** What Claude can do on the car screen. Runs off the main thread; screen changes are done on it. */
+class ClaudeActions(private val car: CarContext, private val screens: ScreenManager) : ClaudeAssistant.Actions {
+
+    private fun <T> onMain(block: () -> T): T {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return block()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var out: Result<T>? = null
+        Net.main.post { out = runCatching(block); latch.countDown() }
+        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+        return out?.getOrThrow() ?: throw Exception("pas de réponse de l'écran")
+    }
+
+    private fun norm(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "").replace(Regex("[^a-z0-9 ]"), " ").trim()
+
+    private fun <T> best(list: List<T>, query: String, name: (T) -> String): T? {
+        val q = norm(query)
+        return list.firstOrNull { norm(name(it)) == q }
+            ?: list.firstOrNull { norm(name(it)).contains(q) || q.contains(norm(name(it))) }
+            ?: list.maxByOrNull { t -> norm(name(t)).split(' ').count { w -> w.length > 2 && q.contains(w) } }
+                ?.takeIf { t -> norm(name(t)).split(' ').any { w -> w.length > 2 && q.contains(w) } }
+    }
+
+    private fun ui(action: (CarUi) -> Unit) = onMain { screens.popToRoot(); CarController.run(action) }
+
+    override fun run(name: String, input: JSONObject): String { return when (name) {
+        "ouvrir" -> {
+            val t = input.optString("cible")
+            val n = norm(t)
+            when {
+                n.contains("accueil") || n.contains("mosaique") -> { onMain { screens.popToRoot(); CarController.home() }; "Accueil affiché." }
+                n.contains("youtube") -> { ui { it.open(TizenTube.URL, false) }; "YouTube ouvert." }
+                n.contains("deezer") || n.contains("musique") -> { ui { it.showDeezer() }; "Deezer ouvert, la musique démarre." }
+                n.contains("podcast") -> { onMain { screens.popToRoot(); screens.push(PodcastsScreen(car)) }; "Liste des podcasts ouverte." }
+                n.contains("telephone") || n.contains("miroir") -> { ui { it.showMirror() }; "Écran du téléphone demandé : il faut toucher Commencer sur le téléphone." }
+                n.contains("maison") || n.contains("domotique") -> { onMain { screens.popToRoot(); screens.push(HomeScreen(car)) }; "Scènes de la maison ouvertes." }
+                else -> best(Sites.load(car), t) { it.name }?.let { s -> ui { it.open(s) }; "${s.name} ouvert." }
+                    ?: "Je ne trouve pas « $t » parmi les services."
+            }
+        }
+        "lecture" -> {
+            when (input.optString("action")) {
+                "lecture" -> onMain { CarController.ui?.mediaPlayPause(true) }
+                "pause" -> onMain { CarController.ui?.mediaPlayPause(false) }
+                "suivant" -> onMain { CarController.ui?.mediaSkip(true) }
+                "precedent" -> onMain { CarController.ui?.mediaSkip(false) }
+                "son_seul" -> onMain { if (!CarController.pictureHidden) CarController.toggleManualAudio() }
+                "video" -> return if (onMain { CarController.videoNow() }) "Vidéo affichée." else "Impossible : la vidéo ne s'affiche qu'à l'arrêt."
+            }
+            "Fait."
+        }
+        "podcast" -> {
+            val wanted = input.optString("emission")
+            if (wanted.isBlank()) {
+                val last = PodcastPlayer.last(car) ?: return "Aucun épisode à reprendre."
+                onMain { screens.popToRoot(); PodcastPlayer.play(car, last.first, last.second) }
+                "Reprise de « ${last.first.title} »."
+            } else {
+                val show = best(Podcasts.subscriptions(car), wanted) { it.title }
+                    ?: return "Yaz ne suit pas d'émission nommée « $wanted ». Il peut l'ajouter dans Réglages CockpitYaz → Podcasts."
+                val ep = Podcasts.episodes(show.feed).firstOrNull() ?: return "Pas d'épisode trouvé pour ${show.title}."
+                onMain { screens.popToRoot(); PodcastPlayer.play(car, ep, show.title) }
+                "Lecture du dernier épisode de ${show.title} : « ${ep.title} »."
+            }
+        }
+        "youtube" -> {
+            val q = java.net.URLEncoder.encode(input.optString("recherche"), "UTF-8")
+            ui { it.open("${TizenTube.URL}#/search?q=$q", false) }
+            "Recherche YouTube affichée."
+        }
+        "maison" -> {
+            if (!SmartHome.configured(car)) return "La maison n'est pas configurée sur le téléphone."
+            val all = SmartHome.favourites(car) + runCatching { SmartHome.list(car) }.getOrDefault(emptyList())
+            val sc = best(all.distinctBy { it.id }, input.optString("scene")) { it.name } ?: return "Je ne trouve pas cette scène."
+            SmartHome.trigger(car, sc)
+            "Scène « ${sc.name} » lancée."
+        }
+        "itineraire" -> {
+            val d = input.optString("destination")
+            onMain { car.startCarApp(Intent(CarContext.ACTION_NAVIGATE).setData(Uri.parse("geo:0,0?q=" + Uri.encode(d)))) }
+            "Navigation vers $d lancée dans Maps."
+        }
+        "phrase_zen" -> onMain { CarController.ui?.newZen() } ?: "Pas d'écran d'accueil."
+        else -> "Action inconnue."
+    } }
 }
 
 /** Podcasts as native lists: pick up the last episode, your shows, then their episodes. */

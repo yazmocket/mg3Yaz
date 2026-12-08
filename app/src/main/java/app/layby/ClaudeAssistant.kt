@@ -7,6 +7,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -16,9 +17,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Claude as a voice assistant on the car screen: you speak, Claude answers out loud (short answers made
- * for driving). Uses your own Anthropic API key, entered on the phone (Réglages CockpitYaz → Claude) and kept
- * on the phone only. The conversation lasts while mg3Yaz is open on the car.
+ * Claude, built into CockpitYaz: you speak, Claude answers out loud and can act on the car screen — open a
+ * service, play, pause or skip, resume a podcast, run a home scene, start a route in Maps, search YouTube.
+ * It knows the moment: time, place, weather, whether the car is moving, what plays.
+ * Uses Yaz's own Anthropic API key (Réglages CockpitYaz → Claude), kept on the phone only, with a 1 $ cap.
  */
 object ClaudeAssistant {
     private const val MODEL = "claude-haiku-5-5"
@@ -29,39 +31,106 @@ object ClaudeAssistant {
 
     // ---------- spending cap ----------
     // Counted from each answer's token usage, at Haiku 5.5 list prices ($0.10 in / $0.50 out per million).
-    // The cap is 1 US dollar, which is a little under 1 euro: past it, the Claude tile turns grey.
+    // The cap is 1 US dollar, a little under 1 euro: past it, the Claude tile turns grey.
     const val LIMIT_USD = 1.0
     fun spentUsd(c: Context) = Prefs.sp(c).getFloat("claude_spent", 0f).toDouble()
     fun blocked(c: Context) = spentUsd(c) >= LIMIT_USD
     fun resetSpent(c: Context) = Prefs.sp(c).edit().putFloat("claude_spent", 0f).apply()
     private fun addSpent(c: Context, usd: Double) = Prefs.sp(c).edit().putFloat("claude_spent", (spentUsd(c) + usd).toFloat()).apply()
 
-    /** The conversation so far (user / assistant turns). */
+    /** The conversation so far (questions and final answers), while the car screen is open. */
     val history = mutableListOf<Pair<String, String>>()
 
-    private fun system(): String {
+    // ---------- what Claude can do on the car ----------
+
+    /** Runs one action asked by Claude and says what happened (called off the main thread). */
+    fun interface Actions { fun run(name: String, input: JSONObject): String }
+
+    private fun tool(name: String, description: String, props: JSONObject, required: List<String> = emptyList()) =
+        JSONObject().put("name", name).put("description", description)
+            .put("input_schema", JSONObject().put("type", "object").put("properties", props).put("required", JSONArray(required)))
+
+    private fun str(desc: String) = JSONObject().put("type", "string").put("description", desc)
+    private fun choice(desc: String, vararg values: String) = JSONObject().put("type", "string").put("description", desc).put("enum", JSONArray(values.toList()))
+
+    private val TOOLS = JSONArray()
+        .put(tool("ouvrir", "Ouvre quelque chose sur l'écran de la voiture : l'accueil, YouTube, Deezer, les podcasts, l'écran du téléphone, la maison, ou un des services de Yaz par son nom (TikTok…). À l'arrêt la vidéo s'affiche, en roulant seul le son joue.",
+            JSONObject().put("cible", str("accueil, youtube, deezer, podcasts, telephone, maison, ou le nom d'un service")), listOf("cible")))
+        .put(tool("lecture", "Commande ce qui joue (vidéo, podcast ou Deezer).",
+            JSONObject().put("action", choice("Ce qu'il faut faire", "lecture", "pause", "suivant", "precedent", "son_seul", "video")), listOf("action")))
+        .put(tool("podcast", "Lance un podcast : reprend le dernier écouté, ou le dernier épisode d'une émission à laquelle Yaz est abonné.",
+            JSONObject().put("emission", str("Nom de l'émission, vide pour reprendre le dernier épisode écouté"))))
+        .put(tool("youtube", "Cherche sur YouTube (version TV) et affiche les résultats.",
+            JSONObject().put("recherche", str("Ce qu'il faut chercher")), listOf("recherche")))
+        .put(tool("maison", "Lance une scène de la maison (Home Assistant ou Tuya), par exemple ouvrir le portail ou allumer le salon.",
+            JSONObject().put("scene", str("Nom de la scène")), listOf("scene")))
+        .put(tool("itineraire", "Lance la navigation dans Google Maps vers une destination.",
+            JSONObject().put("destination", str("Adresse, lieu ou commerce")), listOf("destination")))
+        .put(tool("phrase_zen", "Donne une nouvelle phrase zen de développement personnel et l'affiche sur l'accueil.", JSONObject()))
+
+    private fun system(c: Context): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.FRANCE).format(Date())
-        return "Tu es Claude, l'assistant vocal de Yaz dans sa voiture (une MG3, via l'appli CockpitYaz sur Android Auto). " +
-            "Nous sommes le $now, Yaz habite à Avignon. Réponds en français, à l'oral : 1 à 3 phrases courtes, " +
-            "sans listes, sans markdown, sans emoji, faciles à écouter en conduisant. Si une réponse demande de lire " +
-            "ou de regarder l'écran longtemps, propose d'y revenir à l'arrêt. Tu n'as pas accès à Internet ni au téléphone : " +
-            "si tu ne sais pas quelque chose de récent, dis-le simplement."
+        val ck = Cockpit
+        val sites = Sites.load(c).joinToString(", ") { it.name }
+        val pods = Podcasts.subscriptions(c).joinToString(", ") { it.title }.ifBlank { "aucune" }
+        val scenes = SmartHome.favourites(c).joinToString(", ") { it.name }.ifBlank { "aucune en favori" }
+        return """Tu es Claude, intégré à CockpitYaz, l'appli Android Auto de Yaz dans sa MG3 Hybride. Tu parles à Yaz à voix haute pendant qu'il conduit.
+Maintenant : $now. Lieu : ${ck.place ?: "inconnu"}. Météo : ${ck.weather ?: "inconnue"}.
+La voiture ${if (ck.driving) "roule" else "est à l'arrêt"}. ${ck.nowPlaying?.let { "En cours de lecture : $it." } ?: "Rien ne joue."}
+Services sur l'écran : $sites. Podcasts suivis : $pods. Scènes maison favorites : $scenes.
+Règles :
+- Réponds en français, à l'oral : 1 à 3 phrases courtes, sans listes, sans markdown, sans emoji.
+- Quand Yaz demande d'ouvrir, lancer, mettre, couper, passer, aller quelque part ou piloter la maison, utilise l'outil adapté, puis confirme en une phrase très courte.
+- En roulant, l'image est toujours cachée et seul le son joue : ne propose jamais de regarder une vidéo en roulant.
+- Tu n'as pas Internet : pour l'actualité ou ce que tu ne sais pas, dis-le simplement.
+- Si la demande est floue, pose une seule question courte.
+- Tu peux être chaleureux et un peu zen, sans faire de longs discours."""
     }
 
-    /** Asks Claude; returns the answer text. Network: call off the main thread. Throws with a readable message. */
-    fun ask(c: Context, question: String): String {
+    /**
+     * Asks Claude, letting it use the actions above; returns what to say. Network: call off the main thread.
+     * Throws with a readable message.
+     */
+    fun ask(c: Context, question: String, actions: Actions): String {
         if (blocked(c)) throw Exception("Limite d'1 € atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages CockpitYaz.")
         val msgs = JSONArray()
-        history.takeLast(10).forEach { (role, text) -> msgs.put(JSONObject().put("role", role).put("content", text)) }
+        history.takeLast(12).forEach { (role, text) -> msgs.put(JSONObject().put("role", role).put("content", text)) }
         msgs.put(JSONObject().put("role", "user").put("content", question))
-        val body = JSONObject().put("model", MODEL).put("max_tokens", 400).put("system", system()).put("messages", msgs).toString()
+        val sys = system(c)
+        repeat(4) {
+            val json = call(c, JSONObject().put("model", MODEL).put("max_tokens", 500).put("system", sys)
+                .put("tools", TOOLS).put("messages", msgs))
+            val content = json.optJSONArray("content") ?: JSONArray()
+            val text = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "text" }?.optString("text") }
+                .joinToString(" ").trim()
+            val uses = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "tool_use" } }
+            if (json.optString("stop_reason") != "tool_use" || uses.isEmpty()) {
+                val answer = text.ifBlank { "C'est fait." }
+                history += "user" to question
+                history += "assistant" to answer
+                return answer
+            }
+            // Claude asked for actions: run them, give back what happened, and let it finish its answer.
+            msgs.put(JSONObject().put("role", "assistant").put("content", content))
+            val results = JSONArray()
+            uses.forEach { u ->
+                val out = try { actions.run(u.optString("name"), u.optJSONObject("input") ?: JSONObject()) } catch (e: Exception) { "Échec : ${e.message}" }
+                DebugLog.log("Claude action ${u.optString("name")} ${u.optJSONObject("input")} → $out")
+                results.put(JSONObject().put("type", "tool_result").put("tool_use_id", u.optString("id")).put("content", out))
+            }
+            msgs.put(JSONObject().put("role", "user").put("content", results))
+        }
+        return "C'est fait."
+    }
+
+    private fun call(c: Context, body: JSONObject): JSONObject {
         val conn = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true
             connectTimeout = 10_000; readTimeout = 40_000
             setRequestProperty("x-api-key", key(c))
             setRequestProperty("anthropic-version", "2023-06-01")
             setRequestProperty("content-type", "application/json")
-            outputStream.use { it.write(body.toByteArray()) }
+            outputStream.use { it.write(body.toString().toByteArray()) }
         }
         try {
             val code = conn.responseCode
@@ -70,35 +139,43 @@ object ClaudeAssistant {
                 in 200..299 -> {}
                 401 -> throw Exception("Clé API refusée. Vérifie-la dans Réglages CockpitYaz → Claude.")
                 429 -> throw Exception("Trop de questions d'un coup, réessaie dans un instant.")
-                else -> throw Exception("Claude ne répond pas (erreur $code).")
+                529, 503 -> throw Exception("Claude est très demandé en ce moment, réessaie dans une minute.")
+                else -> { DebugLog.log("Claude error $code: ${text.take(300)}"); throw Exception("Claude ne répond pas (erreur $code).") }
             }
             val json = JSONObject(text)
             json.optJSONObject("usage")?.let { u ->
                 addSpent(c, u.optLong("input_tokens") * 0.10 / 1_000_000 + u.optLong("output_tokens") * 0.50 / 1_000_000)
             }
-            val content = json.optJSONArray("content") ?: JSONArray()
-            val answer = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "text" }?.optString("text") }
-                .joinToString(" ").trim().ifBlank { "Je n'ai pas de réponse." }
-            history += "user" to question
-            history += "assistant" to answer
-            return answer
+            return json
         } finally { conn.disconnect() }
     }
 
     // ---------- voice ----------
 
     private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var afterSpeech: (() -> Unit)? = null
 
-    fun speak(c: Context, text: String) {
+    /** Says [text] in French; [onDone] runs on the main thread once it has finished. */
+    fun speak(c: Context, text: String, onDone: (() -> Unit)? = null) {
+        afterSpeech = onDone
         val t = tts
-        if (t == null) {
+        if (t == null || !ttsReady) {
             tts = TextToSpeech(c.applicationContext) { ok ->
-                if (ok == TextToSpeech.SUCCESS) { tts?.language = Locale.FRANCE; tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude") }
+                if (ok != TextToSpeech.SUCCESS) return@TextToSpeech
+                ttsReady = true
+                tts?.language = Locale.FRANCE
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { Net.main.post { afterSpeech?.also { afterSpeech = null }?.invoke() } }
+                    @Deprecated("Deprecated in Java") override fun onError(id: String?) { Net.main.post { afterSpeech = null } }
+                })
+                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude")
             }
         } else t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude")
     }
 
-    fun stopSpeaking() { tts?.stop() }
+    fun stopSpeaking() { afterSpeech = null; tts?.stop() }
 
     private var recognizer: SpeechRecognizer? = null
 
@@ -132,4 +209,14 @@ object ClaudeAssistant {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR"))
     }
+
+    fun stopListening() { try { recognizer?.cancel() } catch (_: Exception) {} }
+}
+
+/** What's happening right now, so Claude knows the moment (filled by the car screen). */
+object Cockpit {
+    @Volatile var place: String? = null
+    @Volatile var weather: String? = null
+    @Volatile var driving = false
+    @Volatile var nowPlaying: String? = null
 }

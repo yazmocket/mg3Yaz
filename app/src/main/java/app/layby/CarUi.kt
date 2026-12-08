@@ -143,6 +143,9 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     }
 
     fun showDashboard() = showHomeMosaic()
+
+    /** A new zen sentence on the mosaic (asked through Claude). */
+    fun newZen(): String = Zen.next(context).also { dash.showZen(it) }
     fun hideDashboard() {}
     fun leaveAll() {}
     fun leaveTv() {}

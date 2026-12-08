@@ -226,9 +226,15 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         weatherText.text = "Météo…"
     }
 
+    /** A new sentence (asked to Claude), faded in. */
+    fun showZen(text: String) {
+        zen.animate().alpha(0f).setDuration(250).withEndAction { zen.text = text; zen.animate().alpha(1f).setDuration(400).start() }.start()
+    }
+
     /** While driving: no reading, so the sentence hides; the rest stays (one glance is enough). */
     fun setDriving(driving: Boolean) {
         this.driving = driving
+        Cockpit.driving = driving
         updateMood()
         zenBar.visibility = if (driving) GONE else VISIBLE
         nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
@@ -480,6 +486,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     fun setNowPlaying(title: String, playing: Boolean, video: Boolean) {
         hasVideo = video
         playingNow = title.isNotBlank()
+        Cockpit.nowPlaying = title.ifBlank { null }
         updateMood()
         nowBar.visibility = if (title.isBlank()) GONE else VISIBLE
         nowTitle.text = title
@@ -544,7 +551,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                     listOfNotNull(a.thoroughfare, a.locality ?: a.subAdminArea, a.countryName).distinct().joinToString(", ")
                 }
             } catch (_: Exception) { null }
-            post { place.text = name ?: "Position trouvée" }
+            post { place.text = name ?: "Position trouvée"; Cockpit.place = name }
         }
     }
 
@@ -570,6 +577,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 weatherTemp.text = "${Math.round(cur.optDouble("temperature_2m"))}°"
                 val min = daily?.optJSONArray("temperature_2m_min")?.optDouble(0)
                 val max = daily?.optJSONArray("temperature_2m_max")?.optDouble(0)
+                Cockpit.weather = "${Math.round(cur.optDouble("temperature_2m"))} degrés, ${weatherName(code).lowercase()}"
                 weatherText.text = weatherName(code) + (if (min != null && max != null) "  ·  ${Math.round(min)}° / ${Math.round(max)}°" else "") +
                     "\nVent ${Math.round(cur.optDouble("wind_speed_10m"))} km/h"
             }
