@@ -159,7 +159,6 @@ object CarController {
     var openRequest: ((String, Boolean) -> Unit)? = null
 
     /** Set by the car's main screen: open YouTube / Podcasts as native Android Auto lists. */
-    var openYouTube: (() -> Unit)? = null
     var openPodcasts: (() -> Unit)? = null
     var openClaude: (() -> Unit)? = null
 
@@ -172,28 +171,13 @@ object CarController {
 
     // ---------- speed ----------
 
-    /** m/s, or null if the car doesn't report speed. */
-    /** The car's last reported speed in m/s (null = the car doesn't say), for Spaceship mode. */
+    /** The car's last reported speed in m/s (null = the car doesn't say). */
     var lastSpeed: Float? = null
         private set
-    /** From the car, where it shares them (else null): odometer, fuel/battery %, range left. */
+    /** From the car, where it shares them (else null): odometer, fuel/battery %, range left (Claude uses them). */
     var odometerMeters: Float? = null
     var energyPercent: Float? = null
     var rangeMeters: Float? = null
-
-    // Some cars (e.g. Kia) don't share their speed. Then the picture stays hidden, except for
-    // 2 minutes after the "P" button, which Android Auto only lets work while the car is parked.
-    private const val PARKED_WINDOW_MS = 2 * 60 * 1000L
-    private var parkedUntil = 0L
-    private val recheck = object : Runnable {
-        override fun run() {
-            if (parkedUntil > 0L) {   // only while the 2-minute window runs (countdown, then hide)
-                updateDriving()
-                if (SystemClock.elapsedRealtime() >= parkedUntil) parkedUntil = 0L
-            } else if (FixedSpot.running || gpsAt > 0L) updateDriving(quiet = true)   // "Poste fixe": waiting time, position too old…
-            handler.postDelayed(this, 1000)
-        }
-    }
 
     fun setSpeed(metersPerSecond: Float?) {
         lastSpeed = metersPerSecond
@@ -201,52 +185,30 @@ object CarController {
         updateDriving()
     }
 
-    // Optional phone-GPS speed (only used when the car gives none). Too old (no fix) = unknown.
-    private var gpsSpeed: Float? = null
-    private var gpsAt = 0L
-    val gpsActive get() = gpsAt > 0L
-
-    fun setGpsSpeed(metersPerSecond: Float?) {
-        gpsSpeed = metersPerSecond
-        gpsAt = if (metersPerSecond == null) 0L else SystemClock.elapsedRealtime()
-        updateDriving()
-    }
-
-    /** Told when the speed becomes known or unknown (the player screen then shows or hides "P"). */
+    /** Told when the speed becomes known or unknown. */
     val speedStateListeners = mutableListOf<() -> Unit>()
 
-    /** True when some speed is known (from the car, or from the phone's GPS if switched on). */
-    val speedKnown get() = !speedUnknown
+    fun startSpeedWatch() { updateDriving() }
+    fun stopSpeedWatch() {}
 
-    /** Called through Android Auto's parked-only "P" button: the car is parked right now. */
-    fun confirmParked() {
-        parkedUntil = SystemClock.elapsedRealtime() + PARKED_WINDOW_MS
-        updateDriving()
-    }
-
-    /** Seconds left before the picture hides again (0 if not unlocked). */
-    fun parkedSecondsLeft(): Int = ((parkedUntil - SystemClock.elapsedRealtime()) / 1000).toInt().coerceAtLeast(0)
-
-    fun startSpeedWatch() { handler.removeCallbacks(recheck); handler.post(recheck) }
-    fun stopSpeedWatch() { handler.removeCallbacks(recheck); parkedUntil = 0L }
-
-    /** Called when "Poste fixe" gets a new position. */
+    /** Called when "Poste fixe" is switched on for this session. */
     fun refreshDriving() = updateDriving()
 
-    private fun updateDriving(quiet: Boolean = false) {
-        val gps = gpsSpeed?.takeIf { SystemClock.elapsedRealtime() - gpsAt < 5000 }
-        val v = lastSpeed ?: gps
-        val before = driving
+    /**
+     * The car's speed decides: above ~7 km/h the picture hides (sound only), at a stop it comes back.
+     * Unknown speed → sound only, except in "Poste fixe" mode (a screen that isn't in a car).
+     */
+    private fun updateDriving() {
+        val v = lastSpeed
         val wasUnknown = speedUnknown
         speedUnknown = v == null
         if (wasUnknown != speedUnknown) speedStateListeners.toList().forEach { it() }
         when {
-            // hidden unless confirmed parked ("P"), or the phone hasn't moved for a while ("Poste fixe")
-            v == null -> driving = SystemClock.elapsedRealtime() >= parkedUntil && !FixedSpot.allowed()
-            v > 2.0f -> { driving = true; parkedUntil = 0L }                       // above ~7 km/h
-            v < 0.5f -> driving = false                                            // stopped
+            v == null -> driving = !FixedSpot.allowed()
+            v > 2.0f -> driving = true          // above ~7 km/h
+            v < 0.5f -> driving = false         // stopped
         }
-        if (quiet && before == driving) ui?.setParkedInfo(speedUnknown, parkedSecondsLeft()) else applyDriving()
+        applyDriving()
     }
 
     /** "Son seul" button: hide the picture by hand, on top of the automatic hiding (which always stays on). */
@@ -272,8 +234,7 @@ object CarController {
 
     private fun applyDriving() {
         ui?.setDriving(driving || manualAudio)
-        ui?.setSpeedUnknown(speedUnknown)
-        ui?.setParkedInfo(speedUnknown, parkedSecondsLeft())
+        ui?.setParkedInfo(speedUnknown, 0)
     }
 
     // ---------- touch ----------
@@ -301,7 +262,6 @@ object CarController {
         if (!dragging) {
             dragging = true
             dragDown = SystemClock.uptimeMillis()
-            // Some screens say where a swipe should go (e.g. the Spotify song list), whatever was tapped last.
             val t = ui?.scrollTarget(anchorX, anchorY)
             dragX = t?.x ?: anchorX; dragY = t?.y ?: anchorY; dragMoved = 0f
             send(MotionEvent.ACTION_DOWN, dragX, dragY, dragDown)

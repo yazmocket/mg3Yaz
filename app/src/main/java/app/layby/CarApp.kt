@@ -118,7 +118,6 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         CarController.openRequest = { url, desktop -> openUrl(url, desktop) }
         CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; Net.main.post { openUrl(u, d) } }
         CarController.run { it.showHomeMosaic() }
-        CarController.openYouTube = { screenManager.push(YouTubeScreen(carContext, null)) }
         CarController.openPodcasts = { screenManager.push(PodcastsScreen(carContext)) }
         CarController.openClaude = { screenManager.push(ClaudeScreen(carContext)) }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -130,7 +129,6 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
             override fun onDestroy(owner: LifecycleOwner) {
                 CarController.speedStateListeners -= refresh
                 CarController.openRequest = null
-                CarController.openYouTube = null
                 CarController.openPodcasts = null
                 CarController.openClaude = null
             }
@@ -188,57 +186,6 @@ private fun row(title: String, sub: String?, image: CarIcon?, onClick: () -> Uni
     if (!sub.isNullOrBlank()) b.addText(sub)
     if (image != null) b.setImage(image, Row.IMAGE_TYPE_LARGE)
     return b.build()
-}
-
-/**
- * YouTube as a native list: your subscriptions (or YouTube's home), and search with the car keyboard.
- * A video opens in mg3Yaz: the picture when stopped, only the sound while driving.
- */
-class YouTubeScreen(carContext: CarContext, private val query: String?) : Screen(carContext) {
-    private var videos: List<YouTubeData.Video>? = null
-    private var error: String? = null
-
-    init {
-        Net.io.execute {
-            val r = runCatching { if (query != null) YouTubeData.search(query) else YouTubeData.subscriptions().ifEmpty { YouTubeData.home() } }
-            Net.main.post { videos = r.getOrNull() ?: emptyList(); error = r.exceptionOrNull()?.let { "YouTube ne répond pas (Internet ?)" }; invalidate() }
-        }
-    }
-
-    private fun play(v: YouTubeData.Video) {
-        val yt = Sites.load(carContext).firstOrNull { Site.baseHost(it.url).contains("youtube") }
-        val site = Site("YouTube", YouTubeData.watchUrl(v.id), yt?.desktop ?: false, yt?.color ?: 0xFFFF0000.toInt(), yt?.badge ?: "")
-        screenManager.popToRoot()
-        CarController.run { it.open(site) }
-    }
-
-    override fun onGetTemplate(): Template {
-        val b = ListTemplate.Builder()
-            .setTitle(if (query != null) "« $query »" else "YouTube")
-            .setHeaderAction(Action.BACK)
-            .setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Rechercher")
-                .setOnClickListener { screenManager.push(YouTubeSearchScreen(carContext)) }.build()).build())
-        val list = videos ?: return b.setLoading(true).build()
-        val items = ItemList.Builder()
-        if (list.isEmpty()) items.setNoItemsMessage(error ?: if (query == null) "Connecte-toi à YouTube sur le téléphone (CockpitYaz → Se connecter), ou fais une recherche." else "Aucun résultat")
-        list.forEach { v ->
-            items.addItem(row(v.title, listOf(v.channel, v.length).filter { it.isNotBlank() }.joinToString(" · "),
-                RowImages.icon(carContext, v.thumb, this)) { play(v) })
-        }
-        return b.setSingleList(items.build()).build()
-    }
-}
-
-/** Car keyboard for a YouTube search (Android Auto blocks typing while driving; voice still works). */
-class YouTubeSearchScreen(carContext: CarContext) : Screen(carContext) {
-    override fun onGetTemplate(): Template = SearchTemplate.Builder(object : SearchTemplate.SearchCallback {
-        override fun onSearchSubmitted(searchText: String) {
-            if (searchText.isBlank()) return
-            screenManager.pop()
-            screenManager.push(YouTubeScreen(carContext, searchText.trim()))
-        }
-    }).setHeaderAction(Action.BACK).setSearchHint("Rechercher sur YouTube").setShowKeyboardByDefault(true)
-        .setItemList(ItemList.Builder().setNoItemsMessage("Tape ta recherche, puis Rechercher").build()).build()
 }
 
 /** Claude, voice assistant: tap "Parler", ask out loud, the answer is read out (and shown, short). */

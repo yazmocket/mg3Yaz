@@ -62,12 +62,8 @@ object CarMedia {
                         val ep = Podcasts.findEpisode(feed, url) ?: PodcastPlayer.last(c)?.first?.takeIf { it.url == url } ?: return
                         PodcastPlayer.play(c, ep, show); return
                     }
-                    if (id.startsWith("yt:")) {
-                        PodcastPlayer.stop()
-                        val yt = Sites.load(c).firstOrNull { Site.baseHost(it.url).contains("youtube") }
-                        CarController.openFromPhone(YouTubeData.watchUrl(id.removePrefix("yt:")), yt?.desktop ?: false); return
-                    }
-                    val site = Sites.load(c).firstOrNull { it.url == mediaId } ?: return
+                    var site = Sites.load(c).firstOrNull { it.url == mediaId } ?: return
+                    if (Site.baseHost(site.url).contains("youtube")) site = site.copy(url = TizenTube.URL, desktop = false)
                     PodcastPlayer.stop()
                     if (!CarController.openFromPhone(site.url, site.desktop)) {
                         CarController.pendingLink = site.url to site.desktop

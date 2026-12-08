@@ -7,9 +7,9 @@ import android.os.Bundle
 import android.service.media.MediaBrowserService
 
 /**
- * mg3Yaz as an audio app in Android Auto (its media card sits next to Maps). Native lists, usable while
- * driving: your podcasts and their episodes, your YouTube subscriptions (sound only while driving, the
- * picture on mg3Yaz's screen when stopped), and your other services.
+ * CockpitYaz as an audio app in Android Auto (its media card sits next to Maps). Native lists, usable while
+ * driving: your podcasts and their episodes, and your services (YouTube opens as on a TV; sound only while
+ * driving, the picture on CockpitYaz's screen when stopped).
  */
 class MediaService : MediaBrowserService() {
     override fun onCreate() {
@@ -36,7 +36,6 @@ class MediaService : MediaBrowserService() {
                     items += playable("pod:${e.feed}\u0001${e.url}", "Reprendre : ${e.title}", show, e.image)
                 }
                 items += browsable("podcasts", "Podcasts", "Tes abonnements")
-                items += browsable("yt:subs", "YouTube", "Tes abonnements")
                 items += browsable("sites", "Mes services", "Son en roulant, image à l'arrêt")
                 result.sendResult(items)
             }
@@ -49,13 +48,6 @@ class MediaService : MediaBrowserService() {
                 Net.io.execute {
                     val eps = try { Podcasts.episodes(feed) } catch (_: Exception) { emptyList() }
                     result.sendResult(eps.map { playable("pod:${it.feed}\u0001${it.url}", it.title, it.date, it.image) }.toMutableList())
-                }
-            }
-            parentId == "yt:subs" -> {
-                result.detach()
-                Net.io.execute {
-                    val v = try { YouTubeData.subscriptions().ifEmpty { YouTubeData.home() } } catch (_: Exception) { emptyList() }
-                    result.sendResult(v.map { playable("yt:${it.id}", it.title, listOf(it.channel, it.length).filter { s -> s.isNotBlank() }.joinToString(" · "), it.thumb) }.toMutableList())
                 }
             }
             parentId == "sites" -> result.sendResult(Sites.load(this).map {
