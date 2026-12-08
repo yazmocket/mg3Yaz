@@ -27,8 +27,16 @@ jobs:
         if: ${{ env.KEYSTORE_B64 == '' && github.event_name != 'pull_request' }}
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: mg3yaz-debug-keystore-v1
+          path: ~/mg3yaz-debug.jks
+          key: mg3yaz-debug-key-v2
+      - name: Make the debug key the first time
+        if: ${{ env.KEYSTORE_B64 == '' && github.event_name != 'pull_request' }}
+        run: |
+          if [ ! -f ~/mg3yaz-debug.jks ]; then
+            keytool -genkeypair -v -keystore ~/mg3yaz-debug.jks -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          echo "MG3_DEBUG_KEY=$HOME/mg3yaz-debug.jks" >> "$GITHUB_ENV"
 
       # The signing key lives only in the repository secrets (see docs/RELEASING.md).
       - name: Restore signing key

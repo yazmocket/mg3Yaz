@@ -19,6 +19,8 @@ android {
     // repository secrets (see docs/RELEASING.md). Without it, release builds fall back to the debug key.
     val keystore = System.getenv("LAYBY_KEYSTORE")
     signingConfigs {
+        // mg3Yaz CI: the same debug key for every build (kept by the workflow), so updates install over the old app.
+        System.getenv("MG3_DEBUG_KEY")?.let { f -> if (file(f).exists()) getByName("debug") { storeFile = file(f) } }
         if (keystore != null) create("release") {
             storeFile = file(keystore)
             storePassword = System.getenv("LAYBY_KEYSTORE_PASSWORD")
