@@ -34,12 +34,12 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
     }
 
     private val bg = View(ctx)
-    private val cover = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = round(0xFF2A2140.toInt(), 18) }
+    private val cover = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = round(0xFF1C2030.toInt(), 18) }
     private val title = label(24f, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     private val artist = label(17f, 0xFFC9C3E0.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val time = label(13f, 0xFFA9A3C0.toInt())
     private val progress = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
-    private val playBtn = label(26f).apply { gravity = Gravity.CENTER }
+    private val playBtn = ImageView(ctx).apply { setImageResource(R.drawable.ms_play); setColorFilter(0xFF14110A.toInt()); val p = (20 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p) }
     private val lyricsCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(140), 0, dp(220)) }
     private val lyricsScroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(lyricsCol) }
     private val info = label(18f, 0xFFDDD8F0.toInt()).apply { gravity = Gravity.CENTER; setPadding(dp(20), 0, dp(20), 0) }
@@ -53,7 +53,7 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
 
     init {
         addView(bg, LayoutParams(MATCH, MATCH))
-        bg.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1A1033.toInt(), 0xFF0E0A1C.toInt(), 0xFF2B0F2E.toInt()))
+        bg.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF141826.toInt(), 0xFF090B12.toInt(), 0xFF10131F.toInt()))
 
         val row = LinearLayout(ctx).apply { setPadding(dp(26), dp(22), dp(26), dp(22)) }
         addView(row, LayoutParams(MATCH, MATCH))
@@ -66,15 +66,16 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
         left.addView(progress, LinearLayout.LayoutParams(MATCH, dp(6)).apply { topMargin = dp(14) })
         left.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(4) })
         val controls = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun btn(t: String, big: Boolean, onClick: () -> Unit) = label(if (big) 26f else 22f).apply {
-            text = t; gravity = Gravity.CENTER
-            background = round(if (big) 0xFFA238FF.toInt() else 0x33FFFFFF, 40)
+        // Sober round buttons: white icons on dark glass, the main one in moon gold (same look as the mosaic).
+        fun btn(icon: Int, onClick: () -> Unit) = ImageView(ctx).apply {
+            setImageResource(icon); setColorFilter(Color.WHITE); setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = round(0x26FFFFFF, 40)
             setOnClickListener { onClick() }
         }
-        controls.addView(btn("⏮", false) { controller?.transportControls?.skipToPrevious() }, LinearLayout.LayoutParams(dp(60), dp(60)))
-        playBtn.apply { background = round(0xFFA238FF.toInt(), 40); setOnClickListener { playPause() } }
+        controls.addView(btn(R.drawable.ms_prev) { controller?.transportControls?.skipToPrevious() }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        playBtn.apply { background = round(0xFFF2D45C.toInt(), 40); setOnClickListener { playPause() } }
         controls.addView(playBtn, LinearLayout.LayoutParams(dp(76), dp(76)).apply { leftMargin = dp(14); rightMargin = dp(14) })
-        controls.addView(btn("⏭", false) { controller?.transportControls?.skipToNext() }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        controls.addView(btn(R.drawable.ms_next) { controller?.transportControls?.skipToNext() }, LinearLayout.LayoutParams(dp(60), dp(60)))
         left.addView(controls, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(16) })
         row.addView(left, LinearLayout.LayoutParams(dp(300), MATCH))
 
@@ -125,9 +126,9 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
             c?.registerCallback(callback, Net.main)
         }
         if (c == null) {
-            showInfo("Rien ne joue sur Deezer.\n\nAppuie sur ▶ pour lancer ta musique.")
+            showInfo("Rien ne joue sur Deezer.\n\nAppuie sur lecture pour lancer ta musique.")
             title.text = "Deezer"; artist.text = ""; cover.setImageDrawable(null)
-            playBtn.text = "▶"
+            playBtn.setImageResource(R.drawable.ms_play)
             return
         }
         showTrack(); showState()
@@ -141,7 +142,7 @@ class DeezerView(ctx: Context) : FrameLayout(ctx) {
 
     private fun showState() {
         val playing = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
-        playBtn.text = if (playing) "❚❚" else "▶"
+        playBtn.setImageResource(if (playing) R.drawable.ms_pause else R.drawable.ms_play)
     }
 
     private fun showTrack() {
