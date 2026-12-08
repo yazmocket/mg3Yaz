@@ -101,7 +101,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     }
     private val nowTitle = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val nowSub = label(12f, MOON)
-    private val nowPlay = label(22f).apply { gravity = Gravity.CENTER }
+    private val nowPlay = ImageView(ctx).apply { setImageResource(R.drawable.ms_play); setColorFilter(Color.WHITE); val p = (14 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p) }
     private val nowShow = label(14f, Color.BLACK, bold = true).apply {
         text = "Voir la vidéo"; gravity = Gravity.CENTER
         background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(18).toFloat() }
@@ -123,8 +123,9 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     init {
         setBackgroundColor(0xFF070912.toInt())
-        addView(wallFill, LayoutParams(MATCH, MATCH))
         addView(safe, LayoutParams(MATCH, MATCH))
+        // Both the blurred edges and the photo stay inside the free area (nothing glows behind Android Auto's bars).
+        safe.addView(wallFill, LayoutParams(MATCH, MATCH))
         safe.addView(wall, LayoutParams(MATCH, MATCH))
         addView(shade, LayoutParams(MATCH, MATCH))
         addView(shadeLeft, LayoutParams(MATCH, MATCH))
@@ -190,12 +191,12 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 orientation = LinearLayout.VERTICAL
                 addView(nowTitle); addView(nowSub)
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            fun round(t: TextView, size: Int, click: () -> Unit) = addView(t.apply {
-                background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = dp(size).toFloat() }
-                gravity = Gravity.CENTER; setOnClickListener { click() }
+            fun round(t: View, size: Int, click: () -> Unit) = addView(t.apply {
+                background = GradientDrawable().apply { setColor(0x26FFFFFF); cornerRadius = dp(size).toFloat() }
+                setOnClickListener { click() }
             }, LinearLayout.LayoutParams(dp(size), dp(size)).apply { leftMargin = dp(10) })
             round(nowPlay, 52) { onPlayPause?.invoke() }
-            round(label(20f).apply { text = "⏭" }, 52) { onNext?.invoke() }
+            round(ImageView(ctx).apply { setImageResource(R.drawable.ms_next); setColorFilter(Color.WHITE); setPadding(dp(14), dp(14), dp(14), dp(14)) }, 52) { onNext?.invoke() }
             addView(nowShow.apply { setOnClickListener { onShowVideo?.invoke() } }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
         }
         root.addView(nowBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
@@ -422,7 +423,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         nowBar.visibility = if (title.isBlank()) GONE else VISIBLE
         nowTitle.text = title
         nowSub.text = if (driving) "Son seul pendant la conduite" else if (video) "À l'arrêt : la vidéo est prête" else ""
-        nowPlay.text = if (playing) "❚❚" else "▶"
+        nowPlay.setImageResource(if (playing) R.drawable.ms_pause else R.drawable.ms_play)
         nowShow.visibility = if (video && !driving) VISIBLE else GONE
     }
 
