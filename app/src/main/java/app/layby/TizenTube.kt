@@ -46,7 +46,7 @@ object TizenTube {
         DebugLog.log("TizenTube: page ${web.url}, script ${f.length()} bytes")
         if (f.length() < 10_000) { ensure(web.context) { if (file(web.context).length() >= 10_000) inject(web) }; return }
         val js = runCatching { f.readText() }.getOrNull() ?: return
-        web.evaluateJavascript("(function(){if(window.__mg3tt)return 'deja';window.__mg3tt=1;try{\n$js\n;return 'ok'}catch(e){return 'erreur '+e}})()") { r ->
+        web.evaluateJavascript("(function(){if(window.__mg3tt)return 'deja';window.__mg3tt=1;try{if(window.trustedTypes&&trustedTypes.createPolicy&&!trustedTypes.defaultPolicy){try{trustedTypes.createPolicy('default',{createHTML:function(x){return x},createScript:function(x){return x},createScriptURL:function(x){return x}})}catch(e){}}\n$js\n;return 'ok'}catch(e){return 'erreur '+e}})()") { r ->
             DebugLog.log("TizenTube inject on ${web.url}: $r")
         }
     }
