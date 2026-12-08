@@ -39,6 +39,10 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
   `cmd notification allow_listener app.mg3yaz/app.layby.NowPlayingService`.
 - Chaque build CI a une clé de signature différente → désinstaller avant de réinstaller.
   Idée : créer une clé fixe **sur le Mac de Yaz** et la mettre dans les secrets GitHub `LAYBY_KEYSTORE_*`.
+- Tests sur l'iMac : simulateur DHU 2.1 dans `~/platform-tools/dhu` (config `mg3.ini`, écran large + vitesse),
+  mode USB ; adb passe par le Wi-Fi pendant ce temps. Commandes via le tube `~/platform-tools/dhu.fifo`
+  (`tap x y`, `speed N`, `screenshot fichier.png`). Le Honor cache les logs : journal de l'appli dans
+  `/sdcard/Android/data/app.mg3yaz/files/mg3yaz-log.txt` ; fond d'écran `wallpaper.jpg` dans ce dossier.
 - Déboguer en voiture : `adb logcat | grep -iE "mg3yaz|app.layby|AndroidRuntime"`.
 
 ## Idées en attente
