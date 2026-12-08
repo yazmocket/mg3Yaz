@@ -140,7 +140,7 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
         tv.leave(); tv.visibility = GONE
         desktop = Sites.desktopFor(url, desktopMode)
         webBarTitle.text = Sites.forUrl(context, url)?.name ?: Site.baseHost(url)
-        WebSetup.setDesktop(web, desktop)
+        if (TizenTube.isTv(url)) { TizenTube.ensure(context); WebSetup.setTv(web) } else WebSetup.setDesktop(web, desktop)
         WebSetup.load(web, url)
         showWeb()
         refreshLayers()
@@ -206,10 +206,9 @@ class CarUi(ctx: Context, private val withToolbar: Boolean = false) : FrameLayou
     private var onHome = true
 
     init {
-        // YouTube opens as a native list (search, subscriptions) when the car menu is there; other sites as pages.
+        // YouTube opens as on a TV (youtube.com/tv) with TizenTube: no ads, SponsorBlock. Other sites as pages.
         dash.onOpenSite = { site ->
-            val native = CarController.openYouTube
-            if (Site.baseHost(site.url).contains("youtube") && native != null) native() else open(site)
+            if (Site.baseHost(site.url).contains("youtube")) open(TizenTube.URL, false) else open(site)
         }
         dash.onPodcasts = { CarController.openPodcasts?.invoke() }
         dash.onClaude = { CarController.openClaude?.invoke() }

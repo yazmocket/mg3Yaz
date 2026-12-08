@@ -72,6 +72,21 @@ object WebSetup {
         web.addJavascriptInterface(WatchBridge(appContext), "CarHubBridge")
     }
 
+    /** YouTube TV (youtube.com/tv): look like a Samsung TV so YouTube shows its TV version. */
+    fun setTv(web: WebView) {
+        web.settings.userAgentString = TizenTube.TV_UA
+        web.settings.loadWithOverviewMode = false
+        web.settings.builtInZoomControls = false
+        try {
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.USER_AGENT_METADATA)) {
+                val meta = androidx.webkit.UserAgentMetadata.Builder()
+                    .setPlatform("Linux").setPlatformVersion("").setMobile(false).setModel("")
+                    .build()
+                androidx.webkit.WebSettingsCompat.setUserAgentMetadata(web.settings, meta)
+            }
+        } catch (e: Throwable) {}
+    }
+
     /** Streaming sites block the in-app browser's default identity, so we look like normal Chrome. */
     fun setDesktop(web: WebView, desktop: Boolean) {
         val def = WebSettings.getDefaultUserAgent(web.context)
@@ -83,6 +98,7 @@ object WebSetup {
             if (desktop) DESKTOP_UA.format("$major.0.0.0")
             else ANDROID_UA.format("$major.0.0.0", if (tablet) "" else "Mobile ")
         web.settings.loadWithOverviewMode = desktop
+        web.settings.builtInZoomControls = true
         // The browser also describes itself in "client hints"; make them match, or sites like DAZN see two
         // different devices at once and reject the login.
         try {
@@ -136,6 +152,7 @@ class CarHubWebClient : WebViewClient() {
     override fun onPageFinished(view: WebView, url: String?) {
         view.evaluateJavascript(Js.WATCH_TRACKER, null)
         view.evaluateJavascript(Js.KEYBOARD_HOOK, null) // does nothing outside the car screen
+        TizenTube.inject(view) // only on youtube.com/tv
         CookieManager.getInstance().flush()
     }
 }
