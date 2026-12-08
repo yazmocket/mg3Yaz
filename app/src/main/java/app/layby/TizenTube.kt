@@ -32,8 +32,9 @@ object TizenTube {
         Net.io.execute {
             runCatching {
                 val js = Net.getText(SCRIPT_URL)
+                DebugLog.log("TizenTube: downloaded ${js.length} chars")
                 if (js.length > 10_000) { val tmp = File(f.path + ".tmp"); tmp.writeText(js); tmp.renameTo(f) }
-            }.onFailure { android.util.Log.w("mg3yaz", "TizenTube: download failed", it) }
+            }.onFailure { DebugLog.log("TizenTube: download failed: $it") }
             Net.main.post { done?.invoke() }
         }
     }
@@ -42,9 +43,11 @@ object TizenTube {
     fun inject(web: WebView) {
         if (!isTv(web.url)) return
         val f = file(web.context)
+        DebugLog.log("TizenTube: page ${web.url}, script ${f.length()} bytes")
         if (f.length() < 10_000) { ensure(web.context) { if (file(web.context).length() >= 10_000) inject(web) }; return }
         val js = runCatching { f.readText() }.getOrNull() ?: return
-        web.evaluateJavascript("if(!window.__mg3tt){window.__mg3tt=1;$js}", null)
-        android.util.Log.i("mg3yaz", "TizenTube injected")
+        web.evaluateJavascript("(function(){if(window.__mg3tt)return 'deja';window.__mg3tt=1;try{\n$js\n;return 'ok'}catch(e){return 'erreur '+e}})()") { r ->
+            DebugLog.log("TizenTube inject on ${web.url}: $r")
+        }
     }
 }

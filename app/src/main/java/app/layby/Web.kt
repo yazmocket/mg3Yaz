@@ -173,6 +173,12 @@ class CarHubChromeClient(
         if (show != null) show(view, callback) else super.onShowCustomView(view, callback)
     }
 
+    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR || m.message().contains("TizenTube", true))
+            DebugLog.log("console ${m.messageLevel()}: ${m.message().take(300)} (${m.sourceId().takeLast(60)}:${m.lineNumber()})")
+        return super.onConsoleMessage(m)
+    }
+
     override fun onHideCustomView() {
         val hide = onHide
         if (hide != null) hide() else super.onHideCustomView()

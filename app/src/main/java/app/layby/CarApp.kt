@@ -45,7 +45,7 @@ import androidx.lifecycle.LifecycleOwner
 class CarHubService : CarAppService() {
     // Personal sideloaded app: accept any Android Auto host.
     override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-    override fun onCreateSession(): Session { CrashLog.install(this); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
+    override fun onCreateSession(): Session { CrashLog.install(this); DebugLog.init(this); DebugLog.log("car session start"); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
 }
 
 class CarHubSession : Session() {
