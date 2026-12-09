@@ -42,7 +42,7 @@ object ShareLinks {
 
     /**
      * The address to open on the car and whether as the computer version: a service you added keeps its own
-     * setting; YouTube links go to the phone version of YouTube (which mg3Yaz uses); anything else as a computer.
+     * setting; YouTube links go to YouTube TV (which CockpitYaz uses); anything else as a computer.
      */
     fun forCar(c: android.content.Context, url: String): Pair<String, Boolean> {
         val uri = Uri.parse(url)
@@ -55,8 +55,9 @@ object ShareLinks {
             else -> null
         }
         if (yt != null) {
-            val t = uri.getQueryParameter("t")?.let { "&t=$it" } ?: ""
-            return "https://m.youtube.com/watch?v=$yt$t" to false
+            // YouTube TV everywhere (with TizenTube), as the tiles do. A start time in seconds is kept.
+            val t = uri.getQueryParameter("t")?.removeSuffix("s")?.takeIf { s -> s.all { it.isDigit() } && s.isNotEmpty() }?.let { "&t=$it" } ?: ""
+            return "${TizenTube.URL}#/watch?v=$yt$t" to false
         }
         val mine = Sites.load(c).firstOrNull { it.matches(url) }
         return url to (mine?.desktop ?: true)

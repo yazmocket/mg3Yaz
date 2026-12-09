@@ -205,7 +205,7 @@ class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun talk() {
         if (!ClaudeAssistant.hasKey(carContext)) { title = "Claude"; state = "Ajoute ta clé sur le téléphone : Réglages CockpitYaz → Claude."; invalidate(); return }
-        if (ClaudeAssistant.blocked(carContext)) { title = "Claude en pause"; state = "Limite d'1 € atteinte. Remise à zéro dans Réglages CockpitYaz → Claude."; invalidate(); return }
+        if (ClaudeAssistant.blocked(carContext)) { title = "Claude en pause"; state = "Limite d'1 $ atteinte. Remise à zéro dans Réglages CockpitYaz → Claude."; invalidate(); return }
         if (busy) return
         ClaudeAssistant.listen(carContext,
             onListening = { listening = true; title = "Je t'écoute…"; state = "Parle maintenant."; invalidate() },

@@ -49,6 +49,7 @@ object CarController {
 
     /** Set while the car-screen activity (parked app) is open. */
     var activityUi: CarUi? = null
+        set(v) { field = v; if (v != null) applyDriving() } // a new car screen gets the driving state straight away
 
     val ui: CarUi? get() = activityUi ?: presentation?.uiOrNull
 
@@ -232,9 +233,12 @@ object CarController {
         return true
     }
 
+    /** Every car screen that exists (not only the one in front) follows the driving state. */
     private fun applyDriving() {
-        ui?.setDriving(driving || manualAudio)
-        ui?.setParkedInfo(speedUnknown, 0)
+        listOfNotNull(activityUi, presentation?.uiOrNull).forEach {
+            it.setDriving(driving || manualAudio)
+            it.setParkedInfo(speedUnknown, 0)
+        }
     }
 
     // ---------- touch ----------

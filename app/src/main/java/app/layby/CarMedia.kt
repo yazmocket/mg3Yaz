@@ -123,11 +123,15 @@ object CarMedia {
         PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or
         PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
 
+    /**
+     * The car screen closed. The session stays: MediaService handed its token to Android Auto once, and a
+     * released session would leave the media card next to Maps dead. Only the polling stops; the card shows
+     * "Reprendre" / the zen sentence, and wakes up again when something plays.
+     */
     fun stop() {
         handler.removeCallbacks(poll)
-        session?.let { try { it.isActive = false; it.release() } catch (_: Exception) {} }
-        session = null
-        lastPlaying = false; lastTitle = ""
+        lastPlaying = false; lastTitle = "\u0000"
+        appContext?.let { idle(it) }
     }
 
     /** Update the card now (a podcast started or paused). */

@@ -93,19 +93,29 @@ Règles :
      * Throws with a readable message.
      */
     fun ask(c: Context, question: String, actions: Actions): String {
-        if (blocked(c)) throw Exception("Limite d'1 € atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages CockpitYaz.")
+        if (blocked(c)) throw Exception("Limite d'1 $ atteinte : Claude est en pause. Tu peux la remettre à zéro dans Réglages CockpitYaz.")
         val msgs = JSONArray()
         history.takeLast(12).forEach { (role, text) -> msgs.put(JSONObject().put("role", role).put("content", text)) }
         msgs.put(JSONObject().put("role", "user").put("content", question))
         val sys = system(c)
+        var acted = false
         repeat(4) {
-            val json = call(c, JSONObject().put("model", MODEL).put("max_tokens", 500).put("system", sys)
+            // Haiku 5.5 thinks by default: low effort keeps answers quick, and the room left for its thinking
+            // means the spoken answer is never cut off.
+            val json = call(c, JSONObject().put("model", MODEL).put("max_tokens", 2000).put("system", sys)
+                .put("output_config", JSONObject().put("effort", "low"))
                 .put("tools", TOOLS).put("messages", msgs))
             val content = json.optJSONArray("content") ?: JSONArray()
             val text = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "text" }?.optString("text") }
                 .joinToString(" ").trim()
             val uses = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "tool_use" } }
-            if (json.optString("stop_reason") != "tool_use" || uses.isEmpty()) {
+            val stop = json.optString("stop_reason")
+            if (stop != "tool_use" || uses.isEmpty()) {
+                // Never "done" when nothing was done: an empty answer is an error unless an action ran.
+                if (text.isBlank()) when {
+                    stop == "refusal" -> throw Exception("Claude ne peut pas répondre à ça.")
+                    !acted -> throw Exception("Claude n'a pas pu répondre, réessaie plus simplement.")
+                }
                 val answer = text.ifBlank { "C'est fait." }
                 history += "user" to question
                 history += "assistant" to answer
@@ -114,6 +124,7 @@ Règles :
             // Claude asked for actions: run them, give back what happened, and let it finish its answer.
             msgs.put(JSONObject().put("role", "assistant").put("content", content))
             val results = JSONArray()
+            acted = true
             uses.forEach { u ->
                 val out = try { actions.run(u.optString("name"), u.optJSONObject("input") ?: JSONObject()) } catch (e: Exception) { "Échec : ${e.message}" }
                 DebugLog.log("Claude action ${u.optString("name")} ${u.optJSONObject("input")} → $out")
@@ -156,14 +167,22 @@ Règles :
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var afterSpeech: (() -> Unit)? = null
+    private var pendingText: String? = null
 
     /** Says [text] in French; [onDone] runs on the main thread once it has finished. */
     fun speak(c: Context, text: String, onDone: (() -> Unit)? = null) {
         afterSpeech = onDone
         val t = tts
-        if (t == null || !ttsReady) {
-            tts = TextToSpeech(c.applicationContext) { ok ->
-                if (ok != TextToSpeech.SUCCESS) return@TextToSpeech
+        if (t != null && ttsReady) { t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude"); return }
+        pendingText = text
+        if (t != null) return // still starting: it says the latest text once ready
+        tts = TextToSpeech(c.applicationContext) { ok ->
+                if (ok != TextToSpeech.SUCCESS) {
+                    // Failed: drop it, so the next answer tries again with a fresh one.
+                    try { tts?.shutdown() } catch (_: Exception) {}
+                    tts = null; pendingText = null; afterSpeech = null
+                    return@TextToSpeech
+                }
                 ttsReady = true
                 tts?.language = Locale.FRANCE
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -171,9 +190,9 @@ Règles :
                     override fun onDone(id: String?) { Net.main.post { afterSpeech?.also { afterSpeech = null }?.invoke() } }
                     @Deprecated("Deprecated in Java") override fun onError(id: String?) { Net.main.post { afterSpeech = null } }
                 })
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude")
+                pendingText?.let { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "claude") }
+                pendingText = null
             }
-        } else t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude")
     }
 
     fun stopSpeaking() { afterSpeech = null; tts?.stop() }

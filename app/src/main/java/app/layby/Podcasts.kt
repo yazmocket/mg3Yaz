@@ -55,7 +55,7 @@ object Podcasts {
 
     /** Latest episodes of a show (kept 30 minutes). Network: call off the main thread. */
     fun episodes(feed: String): List<Episode> {
-        cache[feed]?.let { (at, list) -> if (System.currentTimeMillis() - at < 30 * 60_000) return list }
+        synchronized(cache) { cache[feed] }?.let { (at, list) -> if (System.currentTimeMillis() - at < 30 * 60_000) return list }
         val xml = Net.getText(feed)
         val showImage = Regex("<itunes:image[^>]*href=\"([^\"]+)\"").find(xml.substringBefore("<item"))?.groupValues?.get(1)
         val items = Regex("<item[\\s>].*?</item>", RegexOption.DOT_MATCHES_ALL).findAll(xml).take(40).mapNotNull { m ->
@@ -66,11 +66,11 @@ object Podcasts {
             val img = Regex("<itunes:image[^>]*href=\"([^\"]+)\"").find(it)?.groupValues?.get(1) ?: showImage
             Episode(feed, title, url, date, img)
         }.toList()
-        cache[feed] = System.currentTimeMillis() to items
+        synchronized(cache) { cache[feed] = System.currentTimeMillis() to items }
         return items
     }
 
-    fun findEpisode(feed: String, url: String): Episode? = cache[feed]?.second?.firstOrNull { it.url == url }
+    fun findEpisode(feed: String, url: String): Episode? = synchronized(cache) { cache[feed] }?.second?.firstOrNull { it.url == url }
 }
 
 /** Plays podcast episodes (ExoPlayer), remembers where each one stopped, and tells CarMedia what plays. */
@@ -133,7 +133,7 @@ object PodcastPlayer {
     fun playPause() { val p = player ?: return; if (p.isPlaying) p.pause() else p.play() }
     fun pause() { player?.pause() }
     fun play() { player?.play() }
-    fun skip(forward: Boolean) { val p = player ?: return; p.seekTo((p.currentPosition + if (forward) 30_000 else -15_000).coerceAtLeast(0)) }
+    fun skip(forward: Boolean) { val p = player ?: return; p.seekTo((p.currentPosition + if (forward) 30_000 else -10_000).coerceAtLeast(0)) }
 
     /** Stop the podcast for good (e.g. a web video starts). */
     fun stop() {

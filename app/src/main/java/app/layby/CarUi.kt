@@ -41,7 +41,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     /** True while the mosaic is what you chose to see (otherwise a page, Deezer or the phone is in front). */
     private var onHome = true
     private var deezerOpen = false
-    private var isDriving = false
+    // Starts hidden: the picture only shows once CarController says the car is stopped.
+    private var isDriving = true
     private var speedUnknownNow = false
 
     init {
