@@ -101,7 +101,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val tiles = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
     private val tilesScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tiles) }
     private val status = label(14f, Color.WHITE, bold = true).apply {
-        background = GradientDrawable().apply { setColor(0xCC000000.toInt()); cornerRadius = dp(16).toFloat() }
+        background = GradientDrawable().apply { setColor(GLASS); cornerRadius = dp(16).toFloat(); setStroke(dp(1), 0x26FFFFFF) }
         setPadding(dp(14), dp(6), dp(14), dp(6)); visibility = GONE
     }
     private val nowTitle = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
@@ -189,6 +189,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             addView(zen, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         root.addView(zenBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+        // Status ("En route : son seul"…) in the flow, where the sentence was: never on top of the clock.
+        root.addView(status, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
 
         // Now playing: what plays (sound only while driving), play/pause, next, and "show the video" when parked
         nowBar = LinearLayout(ctx).apply {
@@ -219,7 +221,6 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         tilesArea = tilesHolder
 
         // Status pill (driving: sound only / speed unknown), centred at the top
-        addView(status, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(10) })
 
         zen.text = Zen.now(ctx)
         place.text = "Position…"
@@ -251,9 +252,6 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         zen.textSize = if (compact) 16f else 19f
         content.setPadding(left + dp(if (compact) 16 else 20), top + dp(12), right + dp(if (compact) 16 else 20), bottom + dp(12))
         safe.setPadding(left, top, right, bottom)
-        val lp = status.layoutParams as LayoutParams
-        lp.topMargin = top + dp(8); lp.leftMargin = left; lp.rightMargin = right
-        status.layoutParams = lp
         post { buildTiles(force = true) }
     }
 
