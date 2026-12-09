@@ -8,10 +8,9 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * The steering-wheel and car media buttons (play/pause, next, previous) for whatever plays on mg3Yaz's car
- * screen: a web page's video, Live TV, an audiobook, a phone video or Spotify on the lyrics screen.
- * mg3Yaz only claims the buttons while something of its own is actually playing, so it never takes them
- * away from Spotify or the radio when it's idle.
+ * CockpitYaz's media card in Android Auto (next to Maps) and the steering-wheel buttons: what plays
+ * (podcast, YouTube, a service), with its picture. When nothing plays, the card offers to resume the last
+ * podcast, or shows the trip's zen sentence on your wallpaper — never an empty grey card.
  */
 object CarMedia {
     private var session: MediaSession? = null
@@ -19,23 +18,54 @@ object CarMedia {
     private var lastPlaying = false
     private var lastTitle = ""
 
+    private var appContext: Context? = null
+
     private val poll = object : Runnable {
         override fun run() {
-            if (PodcastPlayer.active) {
-                setState(PodcastPlayer.isPlaying, PodcastPlayer.current?.title ?: "", PodcastPlayer.showTitle)
-                handler.postDelayed(this, 2000); return
+            val c = appContext
+            when {
+                PodcastPlayer.active -> PodcastPlayer.current.let { e ->
+                    setState(PodcastPlayer.isPlaying, e?.title ?: "", PodcastPlayer.showTitle, e?.image)
+                }
+                CarController.ui?.web?.url != null -> CarController.ui?.mediaStatus { playing, title ->
+                    val site = c?.let { Sites.forUrl(it, CarController.ui?.web?.url ?: "") }?.name
+                    setState(playing, title.ifBlank { site ?: "" }, site ?: "CockpitYaz", null)
+                }
+                c != null -> idle(c)
             }
-            val ui = CarController.ui
-            if (ui == null) { setState(false, ""); handler.postDelayed(this, 2000); return }
-            ui.mediaStatus { playing, title -> setState(playing, title) }
             handler.postDelayed(this, 2000)
         }
+    }
+
+    /** Nothing plays: "Reprendre" the last podcast (play resumes it), else the trip's zen sentence. */
+    private fun idle(c: Context) {
+        val last = PodcastPlayer.last(c)
+        if (last != null) setState(false, "Reprendre : ${last.first.title}", last.second, last.first.image)
+        else setState(false, Zen.now(c), "CockpitYaz", null)
+    }
+
+    // ---------- pictures for the card ----------
+    private val art = HashMap<String, android.graphics.Bitmap>()
+    private var wallArt: android.graphics.Bitmap? = null
+
+    private fun picture(c: Context?, url: String?): android.graphics.Bitmap? {
+        if (url != null) {
+            art[url]?.let { return it }
+            Images.bitmap(url) { b -> if (b != null) { art[url] = b; lastTitle = "\u0000" } }
+        }
+        if (wallArt == null && c != null) wallArt = runCatching {
+            val uri = DashboardView.wallpaper(c) ?: return@runCatching null
+            val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+            c.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        }.getOrNull()
+        return wallArt
     }
 
     /** For the Android Auto media source (MediaService): the same session, so its card controls what plays. */
     fun token(c: Context): MediaSession.Token { ensure(c); return session!!.sessionToken }
 
     fun start(c: Context) {
+        appContext = c.applicationContext
         handler.removeCallbacks(poll)
         handler.postDelayed(poll, 1500)
         ensure(c)
@@ -46,7 +76,14 @@ object CarMedia {
         session = MediaSession(c.applicationContext, "CockpitYaz").apply {
             setCallback(object : MediaSession.Callback() {
                 // A podcast playing in mg3Yaz takes the buttons; otherwise the web page on the car screen.
-                override fun onPlay() { if (PodcastPlayer.active) PodcastPlayer.play() else CarController.ui?.mediaPlayPause(wantPlaying = true) }
+                override fun onPlay() {
+                    val ui = CarController.ui
+                    when {
+                        PodcastPlayer.active -> PodcastPlayer.play()
+                        ui?.web?.url != null -> ui.mediaPlayPause(wantPlaying = true)
+                        else -> PodcastPlayer.last(c)?.let { (e, show) -> PodcastPlayer.play(c, e, show) }   // the card's "Reprendre"
+                    }
+                }
                 override fun onPause() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
                 override fun onStop() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
                 override fun onSkipToNext() { if (PodcastPlayer.active) PodcastPlayer.skip(true) else CarController.ui?.mediaSkip(forward = true) }
@@ -94,12 +131,13 @@ object CarMedia {
     }
 
     /** Update the card now (a podcast started or paused). */
-    fun refresh() { lastTitle = "\u0000"; if (PodcastPlayer.active) setState(PodcastPlayer.isPlaying, PodcastPlayer.current?.title ?: "", PodcastPlayer.showTitle) }
+    fun refresh() { lastTitle = "\u0000"; handler.removeCallbacks(poll); handler.post(poll) }
 
-    private fun setState(playing: Boolean, title: String, artist: String = "CockpitYaz") {
+    private fun setState(playing: Boolean, title: String, artist: String = "CockpitYaz", image: String? = null) {
         val s = session ?: return
         if (playing == lastPlaying && title == lastTitle) return
         lastPlaying = playing; lastTitle = title
+        val pic = picture(appContext, image)
         s.setPlaybackState(PlaybackState.Builder()
             .setActions(ACTIONS)
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
@@ -107,8 +145,9 @@ object CarMedia {
         s.setMetadata(MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title.ifBlank { "CockpitYaz" })
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist.ifBlank { "CockpitYaz" })
+            .apply { if (pic != null) { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, pic); putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, pic) } }
             .build())
-        // mg3Yaz is a media source in Android Auto: stay active so its card stays next to Maps.
+        // CockpitYaz is a media source in Android Auto: stay active so its card stays next to Maps.
         s.isActive = true
     }
 }
