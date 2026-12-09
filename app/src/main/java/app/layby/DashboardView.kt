@@ -283,6 +283,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         compassBox.visibility = if (compact) GONE else VISIBLE
         compass.layoutParams = LinearLayout.LayoutParams(i(17f), i(17f))
         heading.px(3f * u)
+        // Wider than the rose, so "Cap au départ" is never cut.
+        heading.layoutParams = LinearLayout.LayoutParams(i(30f), WRAP)
         (compassBox.layoutParams as LinearLayout.LayoutParams).leftMargin = i(4f)
 
         zenLine.layoutParams = LinearLayout.LayoutParams(maxOf(2, i(0.45f)), i(7f)).apply { rightMargin = i(2f) }
