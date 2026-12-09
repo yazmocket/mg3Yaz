@@ -58,6 +58,7 @@ object CarController {
     fun attachSurface(context: Context, container: SurfaceContainer) {
         val surface = container.surface ?: return
         val newDpi = (container.dpi * Prefs.carScale(context)).toInt().coerceAtLeast(80)
+        DebugLog.log("car surface: ${container.width}x${container.height}, car dpi ${container.dpi}, scale ${Prefs.carScale(context)} → dpi $newDpi")
         val vd = display
         if (vd != null) {
             // Same session, the screen came back (e.g. after switching to Maps): keep the page playing.
@@ -97,6 +98,7 @@ object CarController {
     /** Android Auto tells which part of the surface stays clear of its own buttons and cards. */
     fun setSafeArea(r: android.graphics.Rect, stable: Boolean) {
         (if (stable) stableArea else visibleArea).set(r)
+        DebugLog.log("car ${if (stable) "stable" else "visible"} area: $r on ${w}x$h")
         pushSafeArea()
     }
 

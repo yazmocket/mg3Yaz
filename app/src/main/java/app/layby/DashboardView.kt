@@ -48,17 +48,16 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
             ?: c.getExternalFilesDir(null)?.let { java.io.File(it, "wallpaper.jpg") }?.takeIf { it.length() > 0 }?.let(Uri::fromFile)
 
         private const val ACCENT = 0xFFF2D45C.toInt()       // moon gold
-        private const val GLASS = 0xB30A0C14.toInt()        // dark see-through cards (text stays readable on any photo)
         private const val TILE = 0xA60E111B.toInt()         // tiles: dark glass, the photo shows through a little
         private const val MOON = 0xFFE8E6D9.toInt()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun glass(r: Int = 22) = GradientDrawable().apply { setColor(GLASS); cornerRadius = dp(r).toFloat(); setStroke(dp(1), 0x26FFFFFF) }
-    private fun label(size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(context).apply {
-        textSize = size; setTextColor(color); typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.create("sans-serif-light", Typeface.NORMAL)
+    private fun label(color: Int = Color.WHITE, bold: Boolean = false) = TextView(context).apply {
+        setTextColor(color); typeface = if (bold) Typeface.create("sans-serif-medium", Typeface.BOLD) else Typeface.create("sans-serif-light", Typeface.NORMAL)
         setShadowLayer(8f, 0f, 2f, 0x99000000.toInt())
     }
+    private fun TextView.px(size: Float) = setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size)
 
     // Your photo, whole and in proportion (never cut), over a blurred, darkened copy that fills the edges.
     private val wallFill = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.55f }
@@ -68,24 +67,30 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val shade = View(ctx)
     private val shadeLeft = View(ctx)
     private val dim = View(ctx).apply { setBackgroundColor(Color.BLACK); alpha = 0f }
-    private val date = label(20f, MOON)
-    private val weatherIcon = label(38f)
-    private val weatherTemp = label(32f, bold = true)
-    private val weatherText = label(15f, MOON)
-    private val place = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val coords = label(12f, 0xFFB9BCCB.toInt())
+    private val date = label(MOON)
+    private val weatherIcon = label()
+    private val weatherTemp = label(bold = true)
+    private val weatherText = label(MOON).apply { gravity = Gravity.END }
+    private val place = label(bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val coords = label(0xFFB9BCCB.toInt())
     private val compass = CompassView(ctx)
-    private val heading = label(12f, MOON).apply { gravity = Gravity.CENTER }
-    private val zen = label(19f).apply {
+    private val heading = label(MOON).apply { gravity = Gravity.CENTER }
+    private val zen = label().apply {
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         typeface = Typeface.create("serif", Typeface.ITALIC)
     }
-    private lateinit var zenBar: View
+    private val zenLine = View(ctx).apply { setBackgroundColor(ACCENT) }
+    private lateinit var zenBar: LinearLayout
     private val clock = TextClock(ctx)
     private val compassBox = LinearLayout(ctx)
+    private val weatherBox = LinearLayout(ctx)
+    private val weatherRow = LinearLayout(ctx)
+    private val middle = LinearLayout(ctx)
     private val sky = View(ctx)            // the light of the time of day, over the photo
     private val stars = StarsView(ctx)     // a few twinkling stars at night
     private var compact = false
+    /** One unit = 1 % of the free area's height (pixels): everything is sized from the real screen, whatever its density. */
+    private var u = 7f
 
     // ---- mosaic: app tiles and the "now playing" bar ----
     /** Set by CarUi: open a service, open Deezer, show the video again (parked). */
@@ -100,20 +105,20 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     private val tiles = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
     private val tilesScroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(tiles) }
-    private val status = label(14f, Color.WHITE, bold = true).apply {
-        background = GradientDrawable().apply { setColor(GLASS); cornerRadius = dp(16).toFloat(); setStroke(dp(1), 0x26FFFFFF) }
-        setPadding(dp(14), dp(6), dp(14), dp(6)); visibility = GONE
+    private val tilesHolder = FrameLayout(ctx)
+    // Driving status ("En route : son seul"…): in the sentence's place, same gold line, no frame.
+    private val status = label(MOON, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; visibility = GONE }
+    private val nowTitle = label(bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val nowSub = label(MOON).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val nowTexts = LinearLayout(ctx)
+    // Play/pause: a plain moon-gold disc with a dark symbol. Next: the symbol alone. No glass circles.
+    private val nowPlay = ImageView(ctx).apply {
+        setImageResource(R.drawable.ms_play); setColorFilter(0xFF10131C.toInt())
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ACCENT) }
     }
-    private val nowTitle = label(16f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val nowSub = label(12f, MOON)
-    private val nowPlay = ImageView(ctx).apply { setImageResource(R.drawable.ms_play); setColorFilter(Color.WHITE); val p = (14 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p) }
-    private val nowShow = label(14f, Color.BLACK, bold = true).apply {
-        text = "Voir la vidéo"; gravity = Gravity.CENTER
-        background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(18).toFloat() }
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-    }
+    private val nowNext = ImageView(ctx).apply { setImageResource(R.drawable.ms_next); setColorFilter(MOON) }
+    private val nowShow = label(ACCENT, bold = true).apply { text = "Voir la vidéo"; gravity = Gravity.CENTER }
     private lateinit var nowBar: LinearLayout
-    private var tilesArea: View? = null
     private var lastSize = ""
     private var driving = false
     private var hasVideo = false
@@ -144,88 +149,71 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         shadeLeft.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(0x99000000.toInt(), 0x33000000, 0x00000000))
 
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(16), dp(24), dp(14)) }
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         content = root
         addView(root, LayoutParams(MATCH, MATCH))
 
-        // Top: clock + date on the left, weather on the right
+        // Top: clock, date and place on the left; weather and compass on the right. No boxes.
         val top = LinearLayout(ctx).apply { gravity = Gravity.TOP }
         top.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             addView(clock.apply {
                 format24Hour = "HH:mm"; format12Hour = "HH:mm"
-                textSize = 64f; setTextColor(Color.WHITE)
+                setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
                 setShadowLayer(14f, 0f, 3f, 0xAA000000.toInt())
                 includeFontPadding = false
             })
             addView(date)
-            addView(place, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
+            addView(place)
             addView(coords)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(weatherBox.apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.END
+            addView(weatherRow.apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(weatherIcon); addView(weatherTemp)
+            })
+            addView(weatherText)
+        })
         top.addView(compassBox.apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            addView(compass, LinearLayout.LayoutParams(dp(76), dp(76)))
-            addView(heading)
-        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(14) })
-        top.addView(LinearLayout(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = glass(); setPadding(dp(18), dp(10), dp(22), dp(10))
-            addView(weatherIcon, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(10) })
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(weatherTemp); addView(weatherText)
-            })
+            addView(compass); addView(heading)
         })
         root.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
-
-
-        // The sentence for this trip: a thin gold line, then the words (hidden while driving: no reading)
+        // Middle: the sentence for this trip (or the driving status) on the left, what plays on the right.
         zenBar = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = glass(16); setPadding(dp(16), dp(10), dp(18), dp(10))
-            addView(View(ctx).apply { setBackgroundColor(ACCENT) }, LinearLayout.LayoutParams(dp(3), dp(30)).apply { rightMargin = dp(14) })
-            addView(zen, LinearLayout.LayoutParams(0, WRAP, 1f))
-        }
-        root.addView(zenBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
-        // Status ("En route : son seul"…) in the flow, where the sentence was: never on top of the clock.
-        root.addView(status, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(10) })
-
-        // Now playing: what plays (sound only while driving), play/pause, next, and "show the video" when parked
-        nowBar = LinearLayout(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL; visibility = GONE
-            background = glass(20); setPadding(dp(14), dp(8), dp(10), dp(8))
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(nowTitle); addView(nowSub)
+            addView(zenLine)
+            addView(FrameLayout(ctx).apply {
+                addView(zen, LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
+                addView(status, LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            fun round(t: View, size: Int, click: () -> Unit) = addView(t.apply {
-                background = GradientDrawable().apply { setColor(0x26FFFFFF); cornerRadius = dp(size).toFloat() }
-                setOnClickListener { click() }
-            }, LinearLayout.LayoutParams(dp(size), dp(size)).apply { leftMargin = dp(10) })
-            round(nowPlay, 52) { onPlayPause?.invoke() }
-            round(ImageView(ctx).apply { setImageResource(R.drawable.ms_next); setColorFilter(Color.WHITE); setPadding(dp(14), dp(14), dp(14), dp(14)) }, 52) { onNext?.invoke() }
-            addView(nowShow.apply { setOnClickListener { onShowVideo?.invoke() } }, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = dp(12) })
         }
-        root.addView(nowBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
-
-        // The mosaic: one row of big tiles (services, Deezer, your home scenes)
-        // The tiles take exactly the height that's left (nothing pushed off the screen), sitting at the bottom.
-        val tilesHolder = FrameLayout(ctx)
-        tilesHolder.addView(tilesScroll, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        tilesHolder.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oR, ob ->
-            if (b - t != ob - ot || r - l != oR - ol) post { buildTiles() }
+        // Now playing: title and a short line, play/pause, next, and "Voir la vidéo" when parked. No frame.
+        nowBar = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.END; visibility = GONE
+            addView(nowTexts.apply { orientation = LinearLayout.VERTICAL; addView(nowTitle); addView(nowSub) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(nowShow.apply { setOnClickListener { onShowVideo?.invoke() } })
+            addView(nowPlay.apply { setOnClickListener { press(it); onPlayPause?.invoke() } })
+            addView(nowNext.apply { setOnClickListener { press(it); onNext?.invoke() } })
         }
-        root.addView(tilesHolder, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = dp(10) })
-        tilesArea = tilesHolder
+        middle.gravity = Gravity.CENTER_VERTICAL
+        middle.addView(zenBar)
+        middle.addView(nowBar)
+        root.addView(middle, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        // Status pill (driving: sound only / speed unknown), centred at the top
+        // The mosaic: big tiles across the whole width, at the bottom (their height is set in relayout).
+        tilesHolder.addView(tilesScroll, LayoutParams(MATCH, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        root.addView(tilesHolder, LinearLayout.LayoutParams(MATCH, 0))
 
         zen.text = Zen.now(ctx)
         place.text = "Position…"
         weatherText.text = "Météo…"
     }
+
+    private fun press(v: View) { v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(70).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(110).start() }.start() }
 
     /** A new sentence (asked to Claude), faded in. */
     fun showZen(text: String) {
@@ -237,22 +225,85 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         this.driving = driving
         Cockpit.driving = driving
         updateMood()
-        zenBar.visibility = if (driving) GONE else VISIBLE
+        updateLeftLine()
         nowShow.visibility = if (hasVideo && !driving) VISIBLE else GONE
     }
 
+    /** The sentence when parked, the status when there is one; the gold line goes with whichever shows. */
+    private fun updateLeftLine() {
+        val st = status.text?.isNotBlank() == true && status.visibility == VISIBLE
+        zen.visibility = if (!st && !driving) VISIBLE else INVISIBLE
+        zenBar.visibility = if (st || !driving) VISIBLE else GONE
+    }
+
+    private var insL = 0; private var insT = 0; private var insR = 0; private var insB = 0
+
     /** Keep everything inside the part Android Auto leaves free (its buttons and media card cover the rest). */
     fun setInsets(left: Int, top: Int, right: Int, bottom: Int) {
-        // Narrow (next to Android Auto's media card or the phone's screen): a lighter layout, same information.
-        val freeW = ((if (width > 0) width else resources.displayMetrics.widthPixels) - left - right) / resources.displayMetrics.density
-        compact = freeW < 900
-        clock.textSize = if (compact) 50f else 64f
-        compassBox.visibility = if (compact) GONE else VISIBLE
-        coords.visibility = if (compact) GONE else VISIBLE
-        zen.textSize = if (compact) 16f else 19f
-        content.setPadding(left + dp(if (compact) 16 else 20), top + dp(12), right + dp(if (compact) 16 else 20), bottom + dp(12))
+        insL = left; insT = top; insR = right; insB = bottom
         safe.setPadding(left, top, right, bottom)
-        post { buildTiles(force = true) }
+        lastLayout = ""
+        relayout()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        post { relayout() }
+    }
+
+    private var lastLayout = ""
+
+    /**
+     * Sizes everything from the free area's real height (1 unit = 1 %), so the clock, weather and tiles are as
+     * big on the car as in the simulator, whatever density the car announces. Narrow (next to the media card):
+     * no compass or coordinates, the sentence above what plays.
+     */
+    private fun relayout() {
+        val fw = width - insL - insR; val fh = height - insT - insB
+        if (width <= 0 || fw <= 0 || fh <= 0) return
+        val key = "$fw x $fh"
+        if (key == lastLayout) return
+        lastLayout = key
+        compact = fw < fh * 1.9f
+        u = min(fh / 100f, fw / (if (compact) 125f else 190f))
+        DebugLog.log("mosaic: free ${fw}x$fh px (insets $insL,$insT,$insR,$insB), density ${resources.displayMetrics.densityDpi}, unit ${"%.1f".format(u)} px, ${if (compact) "narrow" else "wide"}")
+        fun i(x: Float) = (x * u).toInt()
+
+        content.setPadding(insL + i(4f), insT + i(3f), insR + i(4f), insB + i(3f))
+        clock.px((if (compact) 20f else 24f) * u)
+        date.px(5.4f * u)
+        place.px(4.2f * u)
+        (place.layoutParams as LinearLayout.LayoutParams).topMargin = i(1.6f)
+        coords.px(3f * u)
+        coords.visibility = if (compact) GONE else VISIBLE
+
+        weatherIcon.px(9f * u); weatherTemp.px(9f * u)
+        (weatherIcon.layoutParams as LinearLayout.LayoutParams).rightMargin = i(1.5f)
+        weatherText.px(3.4f * u)
+        compassBox.visibility = if (compact) GONE else VISIBLE
+        compass.layoutParams = LinearLayout.LayoutParams(i(17f), i(17f))
+        heading.px(3f * u)
+        (compassBox.layoutParams as LinearLayout.LayoutParams).leftMargin = i(4f)
+
+        zenLine.layoutParams = LinearLayout.LayoutParams(maxOf(2, i(0.45f)), i(7f)).apply { rightMargin = i(2f) }
+        zen.px(4.4f * u); status.px(4.2f * u)
+        nowTitle.px(4.4f * u); nowSub.px(3.2f * u)
+        nowShow.px(3.6f * u)
+        val play = i(11f); val pp = (play * 0.27f).toInt()
+        nowPlay.setPadding(pp, pp, pp, pp)
+        nowPlay.layoutParams = LinearLayout.LayoutParams(play, play).apply { leftMargin = i(2.5f) }
+        val nx = i(9f); val np = (nx * 0.2f).toInt()
+        nowNext.setPadding(np, np, np, np)
+        nowNext.layoutParams = LinearLayout.LayoutParams(nx, nx).apply { leftMargin = i(1.5f) }
+        (nowShow.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = i(2f); rightMargin = i(0.5f) }
+
+        // Wide: sentence on the left, what plays on the right. Narrow: one above the other.
+        middle.orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        zenBar.layoutParams = if (compact) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = i(5f) }
+        nowBar.layoutParams = if (compact) LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = i(1.5f) } else LinearLayout.LayoutParams(0, WRAP, 1f)
+
+        content.requestLayout()
+        buildTiles(force = true)
     }
 
     // ---------- lifecycle ----------
@@ -381,32 +432,28 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
 
     // ---------- mosaic tiles ----------
 
-    /** Tiles: your services, Deezer, then your home scenes. Their size follows the screen's height. */
+    /** Tiles: your services, Deezer, then your home scenes, across the whole width. Sized from the free height. */
     fun buildTiles(force: Boolean = false) {
-        // Height left for the tiles (minus their name underneath), so the row is never pushed off the screen.
-        val areaH = tilesArea?.height ?: 0
-        if (areaH <= 0) return
-        val labelH = dp(26)                      // the name under each tile
-        val gap = dp(if (compact) 10 else 14)
-        val freeW = (if (width > 0) width else resources.displayMetrics.widthPixels) - content.paddingLeft - content.paddingRight
+        if (lastLayout.isEmpty()) return
+        val freeW = width - content.paddingLeft - content.paddingRight
+        if (freeW <= 0) return
+        fun i(x: Float) = (x * u).toInt()
+        val gap = i(2.2f)
+        val labelSize = 3.4f * u
+        val labelH = (labelSize * 1.35f).toInt() + i(1.2f)
         val count = (Sites.load(context).size + 4 + SmartHome.favourites(context).size).coerceAtLeast(1)
-        // 1) One row of big tiles if they all fit.
+        // One row filling the width; two rows when one would make the tiles too narrow.
         var rows = 1
-        var tileH = (areaH - labelH).coerceIn(dp(36), dp(140))
-        var tileW = (tileH * 1.35f).toInt()
-        if (count * tileW + gap * (count - 1) > freeW) {
-            // 2) Two rows (e.g. next to the media card), when there's the height for it and the tiles stay big enough.
-            val cols = (count + 1) / 2
-            val h2 = ((areaH - gap) / 2 - labelH).coerceAtMost(dp(120))
-            val w2 = minOf((h2 * 1.35f).toInt(), (freeW - gap * (cols - 1)) / cols)
-            if (h2 >= dp(54) && w2 >= dp(76)) { rows = 2; tileW = w2; tileH = minOf(h2, (w2 / 1.1f).toInt()) }
-            else {
-                // 3) One row that fits the width; past that, it scrolls sideways.
-                val fitW = (freeW - gap * (count - 1)) / count
-                tileW = fitW.coerceAtLeast(dp(72)); tileH = minOf(tileH, (tileW / 1.2f).toInt())
-            }
+        var perRow = count
+        var tileW = (freeW - gap * (count - 1)) / count
+        var tileH = minOf(i(if (compact) 22f else 26f), (tileW / 1.05f).toInt())
+        if (tileW < i(15f)) {
+            rows = 2; perRow = (count + 1) / 2
+            tileW = (freeW - gap * (perRow - 1)) / perRow
+            tileH = minOf(i(17f), (tileW / 1.05f).toInt())
         }
-        val perRow = if (rows == 2) (count + 1) / 2 else count
+        val holderH = rows * (tileH + labelH) + (rows - 1) * gap
+        (tilesHolder.layoutParams as LinearLayout.LayoutParams).let { if (it.height != holderH) { it.height = holderH; it.topMargin = i(2f); tilesHolder.layoutParams = it } }
         val key = "$tileW x $tileH x $count x $rows"
         if (!force && key == lastSize && tiles.childCount > 0) return
         lastSize = key
@@ -414,31 +461,30 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         var row: LinearLayout? = null
         // Dark glass tiles, one thin coloured line at the bottom for each service: sober, readable on any photo.
         fun tile(name: String, color: Int, iconUrl: String?, emoji: String?, icon: Int = 0, click: (View) -> Unit) {
-            val pad = (tileH * 0.24f).toInt()
+            val pad = (tileH * 0.25f).toInt()
             val img = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(pad, pad, pad, pad) }
-            val big = label(30f, MOON).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1) }
+            val big = label(MOON).apply { gravity = Gravity.CENTER; text = emoji ?: name.take(1); px(tileH * 0.36f) }
             if (icon != 0) { img.setImageResource(icon); img.setColorFilter(MOON); big.visibility = GONE }
             val line = View(context).apply { setBackgroundColor(color) }
             val box = FrameLayout(context).apply {
-                background = GradientDrawable().apply { setColor(TILE); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x2EFFFFFF) }
+                background = GradientDrawable().apply { setColor(TILE); cornerRadius = tileH * 0.16f; setStroke(maxOf(1, i(0.15f)), 0x2EFFFFFF) }
                 clipToOutline = true
                 addView(big, LayoutParams(MATCH, MATCH))
                 addView(img, LayoutParams(MATCH, MATCH))
-                addView(line, LayoutParams(MATCH, dp(3), Gravity.BOTTOM))
+                addView(line, LayoutParams(MATCH, maxOf(2, i(0.5f)), Gravity.BOTTOM))
             }
             if (iconUrl != null) Images.load(iconUrl, img) { big.visibility = GONE }
             val col = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                 addView(box, LinearLayout.LayoutParams(tileW, tileH))
-                addView(label(14f, bold = true).apply {
+                addView(label(bold = true).apply {
                     text = name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
-                    textSize = if (tileW < dp(100)) 12f else 14f
-                    setPadding(0, dp(6), 0, 0)
+                    px(labelSize); setPadding(0, i(1.2f), 0, 0)
                 }, LinearLayout.LayoutParams(tileW, WRAP))
-                setOnClickListener { v -> v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(80).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }.start(); click(v) }
+                setOnClickListener { v -> press(v); click(v) }
             }
             val r = row?.takeIf { it.childCount < perRow } ?: LinearLayout(context).also {
-                tiles.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) topMargin = gap / 2 })
+                tiles.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (tiles.childCount > 0) topMargin = gap })
                 row = it
             }
             r.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (r.childCount > 0) leftMargin = gap })
@@ -472,11 +518,13 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         statusText = text
         status.text = text ?: ""
         status.visibility = if (text.isNullOrBlank()) GONE else VISIBLE
+        updateLeftLine()
     }
 
     /** A short message (e.g. a scene was run), then back to the lasting status. */
     fun showStatus(text: String, ms: Long) {
         status.text = text; status.visibility = VISIBLE
+        updateLeftLine()
         postDelayed({ setStatus(statusText) }, ms)
     }
 
@@ -489,6 +537,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         nowBar.visibility = if (title.isBlank()) GONE else VISIBLE
         nowTitle.text = title
         nowSub.text = if (driving) "Son seul pendant la conduite" else if (video) "À l'arrêt : la vidéo est prête" else ""
+        nowSub.visibility = if (nowSub.text.isNullOrEmpty()) GONE else VISIBLE
         nowPlay.setImageResource(if (playing) R.drawable.ms_pause else R.drawable.ms_play)
         nowShow.visibility = if (video && !driving) VISIBLE else GONE
     }
