@@ -292,7 +292,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         val play = i(11f); val pp = (play * 0.27f).toInt()
         nowPlay.setPadding(pp, pp, pp, pp)
         nowPlay.layoutParams = LinearLayout.LayoutParams(play, play).apply { leftMargin = i(2.5f) }
-        val nx = i(9f); val np = (nx * 0.2f).toInt()
+        val nx = i(10f); val np = (nx * 0.12f).toInt()
         nowNext.setPadding(np, np, np, np)
         nowNext.layoutParams = LinearLayout.LayoutParams(nx, nx).apply { leftMargin = i(1.5f) }
         (nowShow.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = i(2f); rightMargin = i(0.5f) }
