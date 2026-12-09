@@ -67,6 +67,8 @@ object ClaudeAssistant {
         .put(tool("itineraire", "Lance la navigation dans Google Maps vers une destination.",
             JSONObject().put("destination", str("Adresse, lieu ou commerce")), listOf("destination")))
         .put(tool("phrase_zen", "Donne une nouvelle phrase zen de développement personnel et l'affiche sur l'accueil.", JSONObject()))
+        // Search on the web (Anthropic's server tool): opening hours, a shop, a cinema's showtimes, news…
+        .put(JSONObject().put("type", "web_search_20260318").put("name", "web_search").put("max_uses", 3))
 
     private fun system(c: Context): String {
         val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.FRANCE).format(Date())
@@ -83,7 +85,7 @@ Règles :
 - Réponds en français, à l'oral : 1 à 3 phrases courtes, sans listes, sans markdown, sans emoji.
 - Quand Yaz demande d'ouvrir, lancer, mettre, couper, passer, aller quelque part ou piloter la maison, utilise l'outil adapté, puis confirme en une phrase très courte.
 - En roulant, l'image est toujours cachée et seul le son joue : ne propose jamais de regarder une vidéo en roulant.
-- Tu n'as pas Internet : pour l'actualité ou ce que tu ne sais pas, dis-le simplement.
+- Tu as Internet avec l'outil web_search : pour des horaires (magasin, cinéma, séances), un commerce, un lieu, l'actualité ou tout ce que tu ne sais pas, cherche sur le web (avec la ville où est Yaz si c'est près de lui), puis réponds en une ou deux phrases. Ne lis jamais de liens ni de sources à voix haute.
 - Si la demande est floue, pose une seule question courte.
 - Tu peux être chaleureux et un peu zen, sans faire de longs discours."""
     }
@@ -99,17 +101,24 @@ Règles :
         msgs.put(JSONObject().put("role", "user").put("content", question))
         val sys = system(c)
         var acted = false
-        repeat(4) {
+        var container: String? = null
+        repeat(6) {
             // Haiku 5.5 thinks by default: low effort keeps answers quick, and the room left for its thinking
             // means the spoken answer is never cut off.
             val json = call(c, JSONObject().put("model", MODEL).put("max_tokens", 2000).put("system", sys)
                 .put("output_config", JSONObject().put("effort", "low"))
-                .put("tools", TOOLS).put("messages", msgs))
+                .put("tools", TOOLS).put("messages", msgs).apply { container?.let { put("container", it) } })
+            json.optJSONObject("container")?.optString("id")?.takeIf { it.isNotEmpty() }?.let { container = it }
             val content = json.optJSONArray("content") ?: JSONArray()
             val text = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "text" }?.optString("text") }
-                .joinToString(" ").trim()
+                .joinToString("").replace(Regex("\\s+"), " ").trim()
             val uses = (0 until content.length()).mapNotNull { content.optJSONObject(it)?.takeIf { b -> b.optString("type") == "tool_use" } }
             val stop = json.optString("stop_reason")
+            if (stop == "pause_turn") {
+                // The web search is still going on the server: send the turn back unchanged so it carries on.
+                msgs.put(JSONObject().put("role", "assistant").put("content", content))
+                return@repeat
+            }
             if (stop != "tool_use" || uses.isEmpty()) {
                 // Never "done" when nothing was done: an empty answer is an error unless an action ran.
                 if (text.isBlank()) when {
@@ -138,7 +147,7 @@ Règles :
     private fun call(c: Context, body: JSONObject): JSONObject {
         val conn = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true
-            connectTimeout = 10_000; readTimeout = 40_000
+            connectTimeout = 10_000; readTimeout = 60_000
             setRequestProperty("x-api-key", key(c))
             setRequestProperty("anthropic-version", "2023-06-01")
             setRequestProperty("content-type", "application/json")
@@ -156,7 +165,9 @@ Règles :
             }
             val json = JSONObject(text)
             json.optJSONObject("usage")?.let { u ->
-                addSpent(c, u.optLong("input_tokens") * 0.10 / 1_000_000 + u.optLong("output_tokens") * 0.50 / 1_000_000)
+                // Haiku 5.5: 0.10 $ / 0.50 $ per million tokens; a web search costs 0.01 $.
+                addSpent(c, u.optLong("input_tokens") * 0.10 / 1_000_000 + u.optLong("output_tokens") * 0.50 / 1_000_000 +
+                    (u.optJSONObject("server_tool_use")?.optLong("web_search_requests") ?: 0L) * 0.01)
             }
             return json
         } finally { conn.disconnect() }
@@ -169,11 +180,40 @@ Règles :
     private var afterSpeech: (() -> Unit)? = null
     private var pendingText: String? = null
 
+    // Claude speaks on the car's guidance channel (like Maps: loud, over the music), and the music is
+    // turned down while it speaks, then comes back.
+    private val voiceAttrs = android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private var focus: android.media.AudioFocusRequest? = null
+
+    private fun duckMusic(c: Context) {
+        val am = c.getSystemService(android.media.AudioManager::class.java) ?: return
+        if (focus != null) return
+        val f = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(voiceAttrs).setOnAudioFocusChangeListener { }.build()
+        if (am.requestAudioFocus(f) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = f
+        appCtx = c.applicationContext
+    }
+
+    private var appCtx: Context? = null
+    private fun restoreMusic() {
+        val f = focus ?: return
+        focus = null
+        appCtx?.getSystemService(android.media.AudioManager::class.java)?.abandonAudioFocusRequest(f)
+    }
+
+    private fun say(t: TextToSpeech, text: String) {
+        val p = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f) }
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, p, "claude")
+    }
+
     /** Says [text] in French; [onDone] runs on the main thread once it has finished. */
     fun speak(c: Context, text: String, onDone: (() -> Unit)? = null) {
         afterSpeech = onDone
+        duckMusic(c)
         val t = tts
-        if (t != null && ttsReady) { t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "claude"); return }
+        if (t != null && ttsReady) { say(t, text); return }
         pendingText = text
         if (t != null) return // still starting: it says the latest text once ready
         tts = TextToSpeech(c.applicationContext) { ok ->
@@ -181,21 +221,24 @@ Règles :
                     // Failed: drop it, so the next answer tries again with a fresh one.
                     try { tts?.shutdown() } catch (_: Exception) {}
                     tts = null; pendingText = null; afterSpeech = null
+                    restoreMusic()
                     return@TextToSpeech
                 }
                 ttsReady = true
                 tts?.language = Locale.FRANCE
+                tts?.setAudioAttributes(voiceAttrs)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { Net.main.post { afterSpeech?.also { afterSpeech = null }?.invoke() } }
-                    @Deprecated("Deprecated in Java") override fun onError(id: String?) { Net.main.post { afterSpeech = null } }
+                    override fun onDone(id: String?) { Net.main.post { restoreMusic(); afterSpeech?.also { afterSpeech = null }?.invoke() } }
+                    @Deprecated("Deprecated in Java") override fun onError(id: String?) { Net.main.post { restoreMusic(); afterSpeech = null } }
+                    override fun onStop(id: String?, interrupted: Boolean) { Net.main.post { restoreMusic() } }
                 })
-                pendingText?.let { tts?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "claude") }
+                pendingText?.let { p -> tts?.let { say(it, p) } }
                 pendingText = null
             }
     }
 
-    fun stopSpeaking() { afterSpeech = null; tts?.stop() }
+    fun stopSpeaking() { afterSpeech = null; tts?.stop(); restoreMusic() }
 
     private var recognizer: SpeechRecognizer? = null
 
