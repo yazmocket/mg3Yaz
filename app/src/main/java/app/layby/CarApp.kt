@@ -230,13 +230,13 @@ class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
         val b = MessageTemplate.Builder(state.take(600))
             .setTitle(title.take(80))
             .setHeaderAction(Action.BACK)
-            .setIcon(carIcon(carContext, R.drawable.ic_claude))
             .addAction(Action.Builder().setTitle(if (listening) "J'écoute…" else "Parler").setOnClickListener { talk() }.build())
         if (ClaudeAssistant.history.isNotEmpty())
             b.addAction(Action.Builder().setTitle("Nouvelle conversation").setOnClickListener {
                 ClaudeAssistant.history.clear(); ClaudeAssistant.stopSpeaking(); talk()
             }.build())
-        if (busy) b.setLoading(true)
+        // Android Auto refuses a loading screen with an icon ("CockpitYaz a rencontré une erreur"): one or the other.
+        if (busy) b.setLoading(true) else b.setIcon(carIcon(carContext, R.drawable.ic_claude))
         return b.build()
     }
 }
