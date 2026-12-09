@@ -74,7 +74,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     private val place = label(bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val coords = label(0xFFB9BCCB.toInt())
     private val compass = CompassView(ctx)
-    private val heading = label(MOON).apply { gravity = Gravity.CENTER }
+    private val heading = label(MOON).apply { gravity = Gravity.CENTER; maxLines = 1 }
     private val zen = label().apply {
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         typeface = Typeface.create("serif", Typeface.ITALIC)
@@ -418,13 +418,35 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) }
             } catch (_: Exception) { null }
             // A tiny copy, stretched: a cheap, soft blur for the edges.
+            val photo = bmp?.let { feather(it) }
             val blur = bmp?.let { try { android.graphics.Bitmap.createScaledBitmap(it, 32, (32f * it.height / it.width).toInt().coerceAtLeast(8), true) } catch (_: Exception) { null } }
             post {
-                if (bmp != null) { wall.setImageBitmap(bmp); wallFill.background = null; wallFill.alpha = 0.55f; wallFill.setImageBitmap(blur); post { updateMood() } }
+                if (photo != null) { wall.setImageBitmap(photo); wallFill.background = null; wallFill.alpha = 0.55f; wallFill.setImageBitmap(blur); post { updateMood() } }
                 else { wall.setImageBitmap(null); wallFill.setImageDrawable(null); wallFill.background = nightSky(); wallFill.alpha = 1f }
             }
         }
     }
+
+    /**
+     * The photo's edges fade into the blurred background: no hard line where the picture stops
+     * (it looked like an empty bar across the top of the screen).
+     */
+    private fun feather(src: Bitmap): Bitmap = try {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawBitmap(src, 0f, 0f, null)
+        val w = src.width.toFloat(); val h = src.height.toFloat(); val f = min(w, h) * 0.12f
+        val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+        fun fade(x0: Float, y0: Float, x1: Float, y1: Float, l: Float, t: Float, r: Float, b: Float) {
+            mask.shader = LinearGradient(x0, y0, x1, y1, 0x00000000, 0xFF000000.toInt(), Shader.TileMode.CLAMP)
+            c.drawRect(l, t, r, b, mask)
+        }
+        fade(0f, 0f, 0f, f, 0f, 0f, w, f)            // top
+        fade(0f, h, 0f, h - f, 0f, h - f, w, h)      // bottom
+        fade(0f, 0f, f, 0f, 0f, 0f, f, h)            // left
+        fade(w, 0f, w - f, 0f, w - f, 0f, w, h)      // right
+        out
+    } catch (_: Throwable) { src }
 
     /** Without a wallpaper: a deep night-blue sky with a pale moon glow. */
     private fun nightSky() = GradientDrawable(GradientDrawable.Orientation.TL_BR,
