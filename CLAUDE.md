@@ -15,13 +15,13 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
 
 ## Ce que fait l'appli
 - Écran voiture unique (`MainScreen` dans `CarApp.kt`, NavigationTemplate + surface) : la **mosaïque**
-  (`DashboardView`) — fond d'écran (Jack, `wallpaper.jpg`) dont la lumière suit l'heure (aube, jour, soir, nuit
+  (`DashboardView`, tailles calculées depuis la hauteur de la zone libre : 1 unité = 1 %) — fond d'écran (Jack, `wallpaper.jpg`) dont la lumière suit l'heure (aube, jour, soir, nuit
   étoilée), heure, date, position, boussole, météo (Open-Meteo, lever/coucher du soleil), **phrase zen** du trajet
   (`Zen.kt`, cachée en roulant), barre « en cours de lecture », tuiles en verre sombre (services, Claude, Téléphone,
   Podcasts, Deezer, scènes Maison) ; mode étroit à côté de la carte média (tuiles sur 2 rangées).
 - **Claude intégré** (`ClaudeAssistant.kt`, `ClaudeScreen`/`ClaudeActions` dans `CarApp.kt`) : écoute dès l'ouverture,
   connaît le contexte (`Cockpit`), agit avec des outils (ouvrir, lecture, podcast, youtube, maison, itinéraire Maps,
-  phrase zen). Modèle claude-haiku-5-5, clé API de Yaz sur le téléphone, plafond 1 $.
+  phrase zen) et cherche sur le web (horaires, commerces, actualité : web_search, 0,01 $ par recherche). Voix sur le canal guidage, la musique baisse pendant qu'il parle. Modèle claude-haiku-5-5, clé API de Yaz sur le téléphone, plafond 1 $.
 - YouTube = **YouTube TV** (youtube.com/tv, UA Tizen) + script **TizenTube** injecté (`TizenTube.kt`).
 - Bandeaux cookies refusés automatiquement (`Consent.kt`).
 - Tuile à l'arrêt → vidéo ; en roulant → son seul, la mosaïque reste devant (`CarUi.refreshLayers`).
