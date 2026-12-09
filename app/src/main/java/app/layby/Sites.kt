@@ -34,7 +34,11 @@ object Sites {
     private const val KEY = "sites_v1"
 
     /** Nothing is preset: on first start you pick your services from the list below, or add any website. */
-    val DEFAULTS: List<Site> = emptyList()
+    /** Before any choice on the phone: Yaz's two services, so the car screen is never empty. */
+    val DEFAULTS: List<Site> by lazy {
+        listOf(Site("YouTube", "https://m.youtube.com", false, 0xFFFF0033.toInt(), "YT"),
+            Site("TikTok", "https://www.tiktok.com", true, 0xFF25F4EE.toInt(), "TT"))
+    }
 
     private val palette = intArrayOf(
         0xFF2E7D32.toInt(), 0xFF6A1B9A.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt(), 0xFF4E342E.toInt(),

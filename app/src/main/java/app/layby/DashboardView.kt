@@ -448,9 +448,9 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         Sites.load(context).forEach { s -> tile(s.name, s.color, Sites.iconUrl(s), null) { onOpenSite?.invoke(s) } }
         // Claude greys out once the 1 € cap is reached.
         if (ClaudeAssistant.blocked(context)) {
-            tile("Claude", 0xFF4A4D57.toInt(), null, "✳") { showStatus("Claude : limite d'1 € atteinte", 3000) }
+            tile("Claude", 0xFF4A4D57.toInt(), null, null, R.drawable.ic_claude) { showStatus("Claude : limite d'1 € atteinte", 3000) }
             row?.let { it.getChildAt(it.childCount - 1)?.alpha = 0.4f }
-        } else tile("Claude", 0xFFD97757.toInt(), null, "✳") { onClaude?.invoke() }
+        } else tile("Claude", 0xFFD97757.toInt(), null, null, R.drawable.ic_claude) { onClaude?.invoke() }
         tile("Téléphone", 0xFF5AA9D6.toInt(), null, null, R.drawable.ms_screen) { onMirror?.invoke() }
         tile("Podcasts", 0xFF9B6BD6.toInt(), null, null, R.drawable.ms_mic) { onPodcasts?.invoke() }
         tile("Deezer", 0xFFA238FF.toInt(), null, null, R.drawable.ms_music) { onDeezer?.invoke() }
