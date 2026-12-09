@@ -1,6 +1,6 @@
-# mg3Yaz — contexte pour Claude Code
+# CockpitYaz (ex-mg3Yaz) — contexte pour Claude Code
 
-Appli Android Auto perso de Yaz (fork de [macchinina/layby](https://github.com/macchinina/layby), licence MIT).
+Appli Android Auto perso de Yaz, nommée **CockpitYaz** (fork de [macchinina/layby](https://github.com/macchinina/layby), licence MIT).
 Voiture : **MG3 Hybride Luxury**, écran large avec la carte média d'Android Auto à droite.
 Tout ce que voit Yaz (téléphone et voiture) est **en français**.
 
@@ -10,14 +10,20 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
   (Yaz l'a refusé), pas de bouton « P ». Si la vitesse est inconnue → son seul.
   Un bouton manuel « son seul » existe en plus, jamais à la place de la détection automatique.
   Ne pas ajouter de mode qui affiche l'image en roulant.
-- **Poste fixe** (option, pour un écran hors voiture) : image si le téléphone n'a pas bougé depuis 3 min.
+- **Poste fixe** (option, pour un écran hors voiture sans vitesse) : image tout de suite, tant qu'aucune vitesse n'arrive.
 - Statistiques Layby (PostHog) **désactivées** (`Stats.isOn = false`). Mises à jour Layby désactivées.
 
 ## Ce que fait l'appli
 - Écran voiture unique (`MainScreen` dans `CarApp.kt`, NavigationTemplate + surface) : la **mosaïque**
-  (`DashboardView`) — photo de fond entière et proportionnelle, heure, date, position, boussole, météo
-  (Open-Meteo), fil franceinfo (caché en roulant), barre « en cours de lecture », rangée de grandes tuiles
-  (services, Deezer, scènes Maison favorites).
+  (`DashboardView`) — fond d'écran (Jack, `wallpaper.jpg`) dont la lumière suit l'heure (aube, jour, soir, nuit
+  étoilée), heure, date, position, boussole, météo (Open-Meteo, lever/coucher du soleil), **phrase zen** du trajet
+  (`Zen.kt`, cachée en roulant), barre « en cours de lecture », tuiles en verre sombre (services, Claude, Téléphone,
+  Podcasts, Deezer, scènes Maison) ; mode étroit à côté de la carte média (tuiles sur 2 rangées).
+- **Claude intégré** (`ClaudeAssistant.kt`, `ClaudeScreen`/`ClaudeActions` dans `CarApp.kt`) : écoute dès l'ouverture,
+  connaît le contexte (`Cockpit`), agit avec des outils (ouvrir, lecture, podcast, youtube, maison, itinéraire Maps,
+  phrase zen). Modèle claude-haiku-5-5, clé API de Yaz sur le téléphone, plafond 1 $.
+- YouTube = **YouTube TV** (youtube.com/tv, UA Tizen) + script **TizenTube** injecté (`TizenTube.kt`).
+- Bandeaux cookies refusés automatiquement (`Consent.kt`).
 - Tuile à l'arrêt → vidéo ; en roulant → son seul, la mosaïque reste devant (`CarUi.refreshLayers`).
 - Mise en page dans la zone libre d'Android Auto (`SurfaceCallback.onStableAreaChanged` → `CarUi.setSafeArea`).
 - Deezer + paroles synchronisées (`DeezerView`, LRCLIB via `Lyrics.kt`, accès aux notifications).
@@ -45,6 +51,8 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
   `/sdcard/Android/data/app.mg3yaz/files/mg3yaz-log.txt` ; fond d'écran `wallpaper.jpg` dans ce dossier.
 - Déboguer en voiture : `adb logcat | grep -iE "mg3yaz|app.layby|AndroidRuntime"`.
 
+- Façon de travailler avec Yaz : c'est lui qui décide ; exécuter ce qu'il demande, demander avant de faire
+  autrement ou d'ajouter des choses. Réponses en français, courtes.
+
 ## Idées en attente
-Mode « données mobiles » (480p) pour l'Algérie, bloqueur de pubs visible dans les réglages, suppression
-du code mort hérité de Layby (Live TV, livres, Spaceship, recopie d'écran), bouton portail Somfy via HA.
+Mode « données mobiles » (480p) pour l'Algérie, bouton portail Somfy via HA.
