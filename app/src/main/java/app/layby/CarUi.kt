@@ -37,6 +37,9 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
 
     private var fsCallback: WebChromeClient.CustomViewCallback? = null
     private var desktop = false
+    /** YouTube TV: fit its 16:9 picture inside the free area, centred, black bars on the sides (the TV layout
+     *  is made for 16:9, and the MG3 screen is much wider, so filling it cut the page off). */
+    private var tvMode = false
 
     /** True while the mosaic is what you chose to see (otherwise a page, Deezer or the phone is in front). */
     private var onHome = true
@@ -112,10 +115,12 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         exitFullscreen()
         onHome = false
         desktop = Sites.desktopFor(url, desktopMode)
+        tvMode = TizenTube.isTv(url)
         webBarTitle.text = Sites.forUrl(context, url)?.name ?: Site.baseHost(url)
-        if (TizenTube.isTv(url)) { TizenTube.ensure(context); WebSetup.setTv(web) } else WebSetup.setDesktop(web, desktop)
+        if (tvMode) { TizenTube.ensure(context); WebSetup.setTv(web) } else WebSetup.setDesktop(web, desktop)
         WebSetup.load(web, url)
         web.visibility = VISIBLE
+        applyWebBounds()
         refreshLayers()
     }
 
@@ -198,6 +203,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         fullscreen.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
         fullscreen.visibility = VISIBLE
         fsCallback = cb
+        applyWebBounds()
         refreshLayers()
     }
 
@@ -254,6 +260,14 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         if (web.url == null) cb(false, "") else web.evaluateJavascript(Js.IS_PLAYING) { r -> cb(r == "true", web.title.orEmpty()) }
     }
 
+    /** The current YouTube video's thumbnail URL, for the media card next to Maps; '' if none. */
+    fun mediaArt(cb: (String) -> Unit) {
+        if (web.url == null || !TizenTube.isTv(web.url)) { cb(""); return }
+        web.evaluateJavascript(Js.MEDIA_ART) { r ->
+            cb(r?.trim()?.removeSurrounding("\"")?.replace("\\/", "/")?.takeIf { it.startsWith("http") } ?: "")
+        }
+    }
+
     /** What plays, shown on the mosaic's "now playing" bar. */
     private val nowPoll = object : Runnable {
         override fun run() {
@@ -277,15 +291,52 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
 
     private var safeL = 0; private var safeT = 0; private var safeR = 0; private var safeB = 0
     private var lastInsets = ""
+    private var lastTvBox = ""
 
     /** Insets (pixels) of the part Android Auto keeps clear: everything lays itself out inside it. */
     fun setSafeArea(left: Int, top: Int, right: Int, bottom: Int) {
         safeL = left; safeT = top; safeR = right; safeB = bottom
         deezer.setPadding(left, top, right, bottom)
-        (web.layoutParams as? FrameLayout.LayoutParams)?.let { it.setMargins(left, top + dp(WEB_BAR_DP), right, bottom); web.layoutParams = it }
-        (webBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.setMargins(left, top, right, 0); webBar.layoutParams = it }
+        applyWebBounds()
         lastInsets = ""
         refreshLayers()
+    }
+
+    /**
+     * Places the web page (and its full-screen video) in the free area. YouTube TV is letterboxed to a
+     * centred 16:9 box so the whole TV layout stays visible, with black bars on the sides; other pages fill
+     * the free area with the thin title bar on top.
+     */
+    private fun applyWebBounds() {
+        val webLp = web.layoutParams as? FrameLayout.LayoutParams ?: return
+        val fsLp = fullscreen.layoutParams as? FrameLayout.LayoutParams
+        val freeW = width - safeL - safeR
+        val freeH = height - safeT - safeB
+        if (tvMode && freeW > 0 && freeH > 0) {
+            webBar.visibility = GONE
+            setBackgroundColor(Color.BLACK)
+            var boxW = freeW; var boxH = boxW * 9 / 16
+            if (boxH > freeH) { boxH = freeH; boxW = boxH * 16 / 9 }
+            val left = safeL + (freeW - boxW) / 2
+            val top = safeT + (freeH - boxH) / 2
+            val right = width - left - boxW
+            val bottom = height - top - boxH
+            webLp.setMargins(left, top, right, bottom); web.layoutParams = webLp
+            fsLp?.let { it.setMargins(left, top, right, bottom); fullscreen.layoutParams = it }
+            val box = "${boxW}x$boxH @ $left,$top in free ${freeW}x$freeH of ${width}x$height"
+            if (box != lastTvBox) { lastTvBox = box; DebugLog.log("YouTube TV 16:9 box: $box") }
+        } else {
+            webBar.visibility = VISIBLE
+            setBackgroundColor(BG)
+            webLp.setMargins(safeL, safeT + dp(WEB_BAR_DP), safeR, safeB); web.layoutParams = webLp
+            fsLp?.let { it.setMargins(0, 0, 0, 0); fullscreen.layoutParams = it }
+        }
+        (webBar.layoutParams as? FrameLayout.LayoutParams)?.let { it.setMargins(safeL, safeT, safeR, 0); webBar.layoutParams = it }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyWebBounds()
     }
 
     private fun phoneMetrics(): android.util.DisplayMetrics {

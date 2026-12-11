@@ -92,6 +92,14 @@ object Js {
     const val IS_PLAYING = """
 (function(){ return Array.prototype.slice.call(document.querySelectorAll('video,audio')).some(function(x){ return !x.paused && !x.ended && x.readyState>2; }); })()"""
 
+    /** The current video's thumbnail URL (for CockpitYaz's media card next to Maps); '' if none. */
+    const val MEDIA_ART = """
+(function(){ try{
+   var m=navigator.mediaSession && navigator.mediaSession.metadata;
+   var a=(m && m.artwork && m.artwork.length) ? m.artwork[m.artwork.length-1].src : '';
+   if(!a){ var og=document.querySelector('meta[property="og:image"]'); a=og?og.content:''; }
+   return a||''; }catch(e){ return ''; } })()"""
+
     /** Jumps forward (or back, with a negative number) in the video that's playing. */
     fun seekBy(seconds: Int): String = """
 (function(n){ var v=Array.prototype.slice.call(document.querySelectorAll('video,audio')).filter(function(x){return !x.paused;})[0]||document.querySelector('video');

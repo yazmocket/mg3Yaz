@@ -17,6 +17,7 @@ object CarMedia {
     private val handler = Handler(Looper.getMainLooper())
     private var lastPlaying = false
     private var lastTitle = ""
+    private var lastImage: String? = null
 
     private var appContext: Context? = null
 
@@ -27,10 +28,13 @@ object CarMedia {
                 PodcastPlayer.active -> PodcastPlayer.current.let { e ->
                     setState(PodcastPlayer.isPlaying, e?.title ?: "", PodcastPlayer.showTitle, e?.image)
                 }
-                CarController.ui?.web?.url != null -> CarController.ui?.mediaStatus { playing, title ->
-                    val site = c?.let { Sites.forUrl(it, CarController.ui?.web?.url ?: "") }?.name
-                    setState(playing, title.ifBlank { site ?: "" }, site ?: "CockpitYaz", null)
-                }
+                CarController.ui?.web?.url != null -> CarController.ui?.let { ui -> ui.mediaStatus { playing, title ->
+                    val site = c?.let { Sites.forUrl(it, ui.web.url ?: "") }?.name
+                    // At a stop, the card shows the current YouTube video's thumbnail; while driving it stays on
+                    // Jack (never a video image on the move — sound only).
+                    if (CarController.pictureHidden) setState(playing, title.ifBlank { site ?: "" }, site ?: "CockpitYaz", null)
+                    else ui.mediaArt { art -> setState(playing, title.ifBlank { site ?: "" }, site ?: "CockpitYaz", art.ifBlank { null }) }
+                } }
                 c != null -> idle(c)
             }
             handler.postDelayed(this, 2000)
@@ -139,8 +143,8 @@ object CarMedia {
 
     private fun setState(playing: Boolean, title: String, artist: String = "CockpitYaz", image: String? = null) {
         val s = session ?: return
-        if (playing == lastPlaying && title == lastTitle) return
-        lastPlaying = playing; lastTitle = title
+        if (playing == lastPlaying && title == lastTitle && image == lastImage) return
+        lastPlaying = playing; lastTitle = title; lastImage = image
         val pic = picture(appContext, image)
         s.setPlaybackState(PlaybackState.Builder()
             .setActions(ACTIONS)
