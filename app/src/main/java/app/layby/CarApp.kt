@@ -116,8 +116,12 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         CarController.openKeyboard = { screenManager.push(TypeScreen(carContext)) }
         // "Envoyer" on the phone, Share › mg3Yaz, or the media card in Android Auto: open it here.
         CarController.openRequest = { url, desktop -> openUrl(url, desktop) }
-        CarController.pendingLink?.let { (u, d) -> CarController.pendingLink = null; Net.main.post { openUrl(u, d) } }
+        val pending = CarController.pendingLink
+        CarController.pendingLink = null
         CarController.run { it.showHomeMosaic() }
+        // New car session: open a link shared from the phone, else pick up the last thing that was playing.
+        if (pending != null) Net.main.post { openUrl(pending.first, pending.second) }
+        else Net.main.post { resumeLastMedia() }
         CarController.openPodcasts = { screenManager.push(PodcastsScreen(carContext)) }
         CarController.openClaude = { screenManager.push(ClaudeScreen(carContext)) }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -139,6 +143,20 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         val site = Sites.forUrl(carContext, url)?.copy(url = url, desktop = desktop)
             ?: Site(Site.baseHost(url), url, desktop, 0xFF2A2D3A.toInt(), "")
         CarController.run { it.open(site) }
+    }
+
+    /**
+     * A new car session resumes the last thing that was being listened to: the last podcast (at its saved
+     * position) or the last web page (e.g. the YouTube video). The sound starts; while driving the picture
+     * stays hidden as usual (the mosaic in front). Nothing to resume → the mosaic alone.
+     */
+    private fun resumeLastMedia() {
+        if (PodcastPlayer.active || CarController.ui?.web?.url != null) return // something is already going
+        val (type, url) = Prefs.lastMedia(carContext) ?: return
+        when (type) {
+            "pod" -> PodcastPlayer.last(carContext)?.let { (e, show) -> PodcastPlayer.play(carContext, e, show) }
+            "web" -> if (url.isNotBlank()) CarController.run { it.open(url, false) }
+        }
     }
 
     override fun onGetTemplate(): Template {

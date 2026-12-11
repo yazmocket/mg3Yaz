@@ -26,9 +26,11 @@ object CarMedia {
             val c = appContext
             when {
                 PodcastPlayer.active -> PodcastPlayer.current.let { e ->
+                    if (PodcastPlayer.isPlaying && c != null) Prefs.setLastMedia(c, "pod")
                     setState(PodcastPlayer.isPlaying, e?.title ?: "", PodcastPlayer.showTitle, e?.image)
                 }
                 CarController.ui?.web?.url != null -> CarController.ui?.let { ui -> ui.mediaStatus { playing, title ->
+                    if (playing && c != null) Prefs.setLastMedia(c, "web", ui.web.url ?: "")
                     val site = c?.let { Sites.forUrl(it, ui.web.url ?: "") }?.name
                     // At a stop, the card shows the current YouTube video's thumbnail; while driving it stays on
                     // Jack (never a video image on the move — sound only).
