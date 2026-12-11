@@ -88,6 +88,23 @@ object Js {
     const val PLAY = """
 (function(){ var v=document.querySelector('video')||document.querySelector('audio'); if(v&&v.paused){ try{ v.play(); }catch(e){} } })()"""
 
+    /**
+     * Resume playback after reopening the last page at a new car session: play the video/audio if it is there,
+     * otherwise (YouTube TV lands on the watch page paused) send an "OK/Enter" so the TV player starts. Safe to
+     * run several times. Returns "playing", "paused", "enter" or "none".
+     */
+    const val RESUME_PLAY = """
+(function(){ try{
+   var v=document.querySelector('video')||document.querySelector('audio');
+   if(v){ if(v.paused){ try{ v.play(); }catch(e){} } return v.paused?'paused':'playing'; }
+   var el=document.activeElement||document.body;
+   ['keydown','keyup'].forEach(function(k){
+     var e=new KeyboardEvent(k,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true});
+     el.dispatchEvent(e); document.dispatchEvent(e);
+   });
+   return 'enter';
+ }catch(e){ return 'none'; } })()"""
+
     /** True while a video or sound on the page is playing (for the car's media buttons). */
     const val IS_PLAYING = """
 (function(){ return Array.prototype.slice.call(document.querySelectorAll('video,audio')).some(function(x){ return !x.paused && !x.ended && x.readyState>2; }); })()"""

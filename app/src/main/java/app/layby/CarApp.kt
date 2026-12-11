@@ -155,7 +155,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         val (type, url) = Prefs.lastMedia(carContext) ?: return
         when (type) {
             "pod" -> PodcastPlayer.last(carContext)?.let { (e, show) -> PodcastPlayer.play(carContext, e, show) }
-            "web" -> if (url.isNotBlank()) CarController.run { it.open(url, false) }
+            "web" -> if (url.isNotBlank()) CarController.run { it.open(url, false); it.resumeAutoplay() }
         }
     }
 

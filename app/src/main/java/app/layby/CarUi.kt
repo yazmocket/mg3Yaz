@@ -126,6 +126,24 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
 
     fun open(site: Site) = open(site.url, site.desktop)
 
+    /**
+     * After reopening the last page at a new car session, make sure playback actually starts: YouTube TV loads
+     * the watch page paused, so nudge it a few times once it has loaded (play, or an "OK" for the TV player).
+     */
+    fun resumeAutoplay() {
+        val task = object : Runnable {
+            var tries = 0
+            override fun run() {
+                if (!isAttachedToWindow || onHome || web.url == null) return
+                val again = this
+                web.evaluateJavascript(Js.RESUME_PLAY) { res ->
+                    if (res != "\"playing\"" && ++tries < 7) postDelayed(again, 1500)
+                }
+            }
+        }
+        postDelayed(task, 2500)
+    }
+
     fun showDeezer() {
         hideMirror()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
