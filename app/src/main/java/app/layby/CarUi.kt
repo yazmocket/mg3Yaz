@@ -137,11 +137,25 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
                 if (!isAttachedToWindow || onHome || web.url == null) return
                 val again = this
                 web.evaluateJavascript(Js.RESUME_PLAY) { res ->
-                    if (res != "\"playing\"" && ++tries < 7) postDelayed(again, 1500)
+                    if (res != "\"playing\"") {
+                        // YouTube TV loads the watch page paused and ignores JS-synthesised keys
+                        // (untrusted). Send a real "OK" to the web view, which reaches the page as a
+                        // trusted key event and starts the TV player.
+                        if (res == "\"enter\"") sendTvOk()
+                        if (++tries < 7) postDelayed(again, 1500)
+                    }
                 }
             }
         }
         postDelayed(task, 2500)
+    }
+
+    private fun sendTvOk() {
+        web.requestFocus()
+        val t = android.os.SystemClock.uptimeMillis()
+        val code = android.view.KeyEvent.KEYCODE_DPAD_CENTER
+        web.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, code, 0))
+        web.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, code, 0))
     }
 
     fun showDeezer() {
