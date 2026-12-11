@@ -220,7 +220,11 @@ class ClaudeScreen(carContext: CarContext) : Screen(carContext) {
                         invalidate()
                         // A question back → listen again by itself once it has been said.
                         val again = r.isSuccess && state.trimEnd().endsWith("?")
-                        ClaudeAssistant.speak(carContext, state) { if (again && screenManager.top === this) talk() }
+                        ClaudeAssistant.speak(carContext, state) {
+                            // Still on Claude's screen once the answer is read out (no action moved us away):
+                            // a question back → listen again; otherwise go back to the mosaic by itself.
+                            if (screenManager.top === this) { if (again) talk() else screenManager.popToRoot() }
+                        }
                     }
                 }
             })
