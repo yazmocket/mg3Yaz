@@ -133,15 +133,17 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     fun resumeAutoplay() {
         val task = object : Runnable {
             var tries = 0
+            var okSent = false
             override fun run() {
                 if (!isAttachedToWindow || onHome || web.url == null) return
                 val again = this
                 web.evaluateJavascript(Js.RESUME_PLAY) { res ->
                     if (res != "\"playing\"") {
-                        // YouTube TV loads the watch page paused and ignores JS-synthesised keys
-                        // (untrusted). Send a real "OK" to the web view, which reaches the page as a
-                        // trusted key event and starts the TV player.
-                        if (res == "\"enter\"") sendTvOk()
+                        // YouTube TV loads the watch page paused with no <video> yet and ignores the
+                        // JS-synthesised Enter (untrusted). Send one real "OK" to the web view: it
+                        // reaches the page as a trusted key event and starts the TV player. Only once,
+                        // because "OK" toggles play/pause.
+                        if (res == "\"enter\"" && !okSent) { okSent = true; sendTvOk() }
                         if (++tries < 7) postDelayed(again, 1500)
                     }
                 }
