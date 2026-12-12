@@ -11,7 +11,9 @@ android {
         applicationId = "app.mg3yaz"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
+        // Each CI build gets a unique, increasing versionCode (the GitHub run number), so a new build
+        // actually installs over the old one. Same-versionCode APKs were being silently skipped on update.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 25
         versionName = "4.0"
     }
 
