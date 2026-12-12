@@ -25,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
+        Prefs.migrate(this)
         AdBlock.init(this)
         if (isOnCarDisplay()) { showCarScreen(); return }
         title = "CockpitYaz"

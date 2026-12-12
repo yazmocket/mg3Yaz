@@ -127,15 +127,40 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     fun open(site: Site) = open(site.url, site.desktop)
 
     /**
+     * New car session: bring the last page back playing, but keep the mosaic in front (sound only, like
+     * driving). The video never takes over the screen on connection — that left a black screen while a
+     * YouTube TV page was still loading. Yaz sees his home; "Voir la vidéo" brings the picture up at a stop.
+     */
+    fun resumeInBackground(url: String, desktopMode: Boolean) {
+        hideDeezer()
+        hideMirror()
+        PodcastPlayer.stop() // one sound at a time
+        exitFullscreen()
+        onHome = true        // the mosaic stays in front; the page plays underneath
+        desktop = Sites.desktopFor(url, desktopMode)
+        tvMode = TizenTube.isTv(url)
+        webBarTitle.text = Sites.forUrl(context, url)?.name ?: Site.baseHost(url)
+        if (tvMode) { TizenTube.ensure(context); WebSetup.setTv(web) } else WebSetup.setDesktop(web, desktop)
+        WebSetup.load(web, url)
+        web.visibility = VISIBLE
+        applyWebBounds()
+        refreshLayers()
+        resumeAutoplay(background = true)
+    }
+
+    /**
      * After reopening the last page at a new car session, make sure playback actually starts: YouTube TV loads
      * the watch page paused, so nudge it a few times once it has loaded (play, or an "OK" for the TV player).
+     * [background] keeps nudging while the mosaic is in front (session-start resume); otherwise it stops once
+     * you're back home.
      */
-    fun resumeAutoplay() {
+    fun resumeAutoplay(background: Boolean = false) {
         val task = object : Runnable {
             var tries = 0
             var okSent = false
             override fun run() {
-                if (!isAttachedToWindow || onHome || web.url == null) return
+                if (!isAttachedToWindow || web.url == null) return
+                if (!background && onHome) return
                 val again = this
                 web.evaluateJavascript(Js.RESUME_PLAY) { res ->
                     if (res != "\"playing\"") {

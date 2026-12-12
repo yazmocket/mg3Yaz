@@ -48,7 +48,7 @@ import androidx.lifecycle.LifecycleOwner
 class CarHubService : CarAppService() {
     // Personal sideloaded app: accept any Android Auto host.
     override fun createHostValidator(): HostValidator = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-    override fun onCreateSession(): Session { CrashLog.install(this); DebugLog.init(this); DebugLog.log("car session start"); Zen.next(this); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
+    override fun onCreateSession(): Session { CrashLog.install(this); DebugLog.init(this); DebugLog.log("car session start"); Prefs.migrate(this); Zen.next(this); AdBlock.init(this); TizenTube.ensure(this); return CarHubSession() }
 }
 
 class CarHubSession : Session() {
@@ -146,16 +146,18 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     /**
-     * A new car session resumes the last thing that was being listened to: the last podcast (at its saved
-     * position) or the last web page (e.g. the YouTube video). The sound starts; while driving the picture
-     * stays hidden as usual (the mosaic in front). Nothing to resume → the mosaic alone.
+     * A new car session resumes the last thing Yaz was really listening to, where he stopped: the last podcast
+     * (at its saved position) or the last web page (e.g. the YouTube video). The sound starts underneath while
+     * the home mosaic stays in front — never a video, and never an imposed podcast. Nothing to resume (or
+     * another app already holds the sound) → the mosaic alone, so we don't steal the hand from Deezer & co.
      */
     private fun resumeLastMedia() {
-        if (PodcastPlayer.active || CarController.ui?.web?.url != null) return // something is already going
+        if (PodcastPlayer.active || CarController.ui?.web?.url != null) return // something is already going here
+        if (NowPlaying.controller(carContext) != null) return                 // another app (Deezer…) is playing: leave it
         val (type, url) = Prefs.lastMedia(carContext) ?: return
         when (type) {
             "pod" -> PodcastPlayer.last(carContext)?.let { (e, show) -> PodcastPlayer.play(carContext, e, show) }
-            "web" -> if (url.isNotBlank()) CarController.run { it.open(url, false); it.resumeAutoplay() }
+            "web" -> if (url.isNotBlank()) CarController.run { it.resumeInBackground(url, false) }
         }
     }
 
