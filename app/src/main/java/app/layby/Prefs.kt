@@ -8,18 +8,25 @@ import org.json.JSONObject
 object Prefs {
     fun sp(c: Context): SharedPreferences = c.getSharedPreferences("carhub", Context.MODE_PRIVATE)
 
+    /** The "La riposte" video Yaz asked to be rid of (Jojo le punk…): its YouTube id, matched below. */
+    private const val RIPOSTE_VIDEO_ID = "UaR504KN0mI"
+
     /**
-     * One-time clean-up, run once per install. Yaz was stuck with the podcast "La riposte" (Jojo le punk…)
-     * relaunching at every car session: the resume pointer had latched onto it. We forget that stuck pointer
-     * so the next session resumes whatever he genuinely plays last, and we drop any "La riposte" subscription,
-     * saved episode and saved position he asked to remove. Harmless to run again (gated by a flag).
+     * Clean-up run at every start (car and phone). Yaz was stuck with "La riposte" relaunching at every car
+     * session: the resume pointer had latched onto that video, and resuming it re-saved it, so it could never
+     * clear itself. We drop it here — before the resume reads it — so the session resumes whatever he genuinely
+     * plays last instead, and we drop any "La riposte" subscription, saved episode and saved position. Runs
+     * every time (no one-time flag): cheap, and it can't get stuck again. It only touches "La riposte"; any
+     * other last media is left alone.
      */
     fun migrate(c: Context) {
         val sp = sp(c)
-        if (sp.getBoolean("forget_riposte_1", false)) return
-        val ed = sp.edit()
-        ed.remove("last_media")              // the auto-relaunch latched on the "La riposte" video: forget it
-        lastMediaCache = ""
+        val ed = sp.edit(); var changed = false
+        // Forget the resume pointer if it points at the "La riposte" video.
+        val lm = sp.getString("last_media", null)
+        if (lm != null && (lm.contains(RIPOSTE_VIDEO_ID) || lm.contains("riposte", true))) {
+            ed.remove("last_media"); lastMediaCache = ""; changed = true
+        }
         // Drop a "La riposte" podcast subscription, if there is one.
         runCatching {
             val a = JSONArray(sp.getString("pod_subs", "[]"))
@@ -28,7 +35,7 @@ object Prefs {
                 val o = a.getJSONObject(i)
                 if (!o.optString("title").contains("riposte", true)) kept.put(o)
             }
-            if (kept.length() != a.length()) ed.putString("pod_subs", kept.toString())
+            if (kept.length() != a.length()) { ed.putString("pod_subs", kept.toString()); changed = true }
         }
         // Drop the last-played episode and its saved position if it was "La riposte".
         runCatching {
@@ -36,9 +43,10 @@ object Prefs {
             if (o.optString("title").contains("riposte", true) || o.optString("show").contains("riposte", true)) {
                 ed.remove("pod_last")
                 o.optString("url").takeIf { it.isNotBlank() }?.let { ed.remove("pod_pos:$it") }
+                changed = true
             }
         }
-        ed.putBoolean("forget_riposte_1", true).apply()
+        if (changed) ed.apply()
     }
 
     /** Car screen zoom, 0.6 – 1.5. Lower = more content fits on the screen. */
