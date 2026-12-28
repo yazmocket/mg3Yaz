@@ -36,6 +36,7 @@ class MediaService : MediaBrowserService() {
                     items += playable("pod:${e.feed}\u0001${e.url}", "Reprendre : ${e.title}", show, e.image)
                 }
                 items += browsable("podcasts", "Podcasts", "Tes abonnements")
+                if (Iptv.configured(this)) items += browsable("tele", "Télé", "Tes chaînes : son en roulant, image à l'arrêt")
                 items += browsable("sites", "Mes services", "Son en roulant, image à l'arrêt")
                 result.sendResult(items)
             }
@@ -49,6 +50,19 @@ class MediaService : MediaBrowserService() {
                     val eps = try { Podcasts.episodes(feed) } catch (_: Exception) { emptyList() }
                     result.sendResult(eps.map { playable("pod:${it.feed}\u0001${it.url}", it.title, it.date, it.image) }.toMutableList())
                 }
+            }
+            parentId == "tele" -> {
+                result.detach()
+                Net.io.execute {
+                    val all = runCatching { Iptv.channels(this) }.getOrDefault(emptyList())
+                    result.sendResult(all.map { it.group }.distinct().map { g ->
+                        browsable("tvg:$g", g, "${all.count { it.group == g }} chaînes")
+                    }.toMutableList())
+                }
+            }
+            parentId.startsWith("tvg:") -> {
+                val g = parentId.removePrefix("tvg:")
+                result.sendResult(Iptv.known(this).filter { it.group == g }.map { playable("tv:${it.url}", it.name, it.group, it.logo) }.toMutableList())
             }
             parentId == "sites" -> result.sendResult(Sites.load(this).map {
                 playable(it.url, it.name, "Son en roulant, image à l'arrêt")

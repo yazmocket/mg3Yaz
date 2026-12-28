@@ -96,6 +96,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
     /** Set by CarUi: open a service, open Deezer, show the video again (parked). */
     var onOpenSite: ((Site) -> Unit)? = null
     var onDeezer: (() -> Unit)? = null
+    var onTele: (() -> Unit)? = null
+    var onZen: (() -> Unit)? = null
     var onPodcasts: (() -> Unit)? = null
     var onClaude: (() -> Unit)? = null
     var onMirror: (() -> Unit)? = null
@@ -465,7 +467,7 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         val gap = i(2.2f)
         val labelSize = 3.4f * u
         val labelH = (labelSize * 1.35f).toInt() + i(1.2f)
-        val count = (Sites.load(context).size + 4 + SmartHome.favourites(context).size).coerceAtLeast(1)
+        val count = (Sites.load(context).size + 6 + SmartHome.favourites(context).size).coerceAtLeast(1)
         // One row filling the width; two rows when one would make the tiles too narrow.
         var rows = 1
         var perRow = count
@@ -522,6 +524,8 @@ class DashboardView(ctx: Context) : FrameLayout(ctx) {
         tile("Téléphone", 0xFF5AA9D6.toInt(), null, null, R.drawable.ms_screen) { onMirror?.invoke() }
         tile("Podcasts", 0xFF9B6BD6.toInt(), null, null, R.drawable.ms_mic) { onPodcasts?.invoke() }
         tile("Deezer", 0xFFA238FF.toInt(), null, null, R.drawable.ms_music) { onDeezer?.invoke() }
+        tile("Télé", 0xFF3FB4A6.toInt(), null, null, R.drawable.ic_tv) { onTele?.invoke() }
+        tile("Zen IPTV", 0xFFE8C468.toInt(), null, null, R.drawable.ic_tv) { onZen?.invoke() }
         SmartHome.favourites(context).forEach { sc ->
             tile(sc.name, ACCENT, null, sc.emoji) { v ->
                 v.alpha = 0.5f

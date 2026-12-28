@@ -24,6 +24,10 @@ Tout ce que voit Yaz (téléphone et voiture) est **en français**.
   phrase zen) et cherche sur le web (horaires, commerces, actualité : web_search, 0,01 $ par recherche). Voix sur le canal guidage, la musique baisse pendant qu'il parle. Modèle claude-haiku-5-5, clé API de Yaz sur le téléphone, plafond 1 $.
 - YouTube = **YouTube TV** (youtube.com/tv, UA Tizen) + script **TizenTube** injecté (`TizenTube.kt`).
 - Bandeaux cookies refusés automatiquement (`Consent.kt`).
+- **Télé (IPTV)** (`Iptv.kt` : `Iptv` + `IptvPlayer`, `TeleScreen` dans `CarApp.kt`) : source M3U / Xtream de Yaz
+  (Réglages → Télé), groupes puis chaînes en listes natives, image 16:9 sur un calque de `CarUi` à l'arrêt, son seul
+  en roulant ; dossier « Télé » dans la carte média. Tuile **Zen IPTV** : ouvre l'appli Zen (app.zeniptv.mobile)
+  sur le téléphone et l'affiche via la tuile Téléphone.
 - Tuile à l'arrêt → vidéo ; en roulant → son seul, la mosaïque reste devant (`CarUi.refreshLayers`).
 - Mise en page dans la zone libre d'Android Auto (`SurfaceCallback.onStableAreaChanged` → `CarUi.setSafeArea`).
 - Deezer + paroles synchronisées (`DeezerView`, LRCLIB via `Lyrics.kt`, accès aux notifications).

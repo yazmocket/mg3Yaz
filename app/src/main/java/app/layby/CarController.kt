@@ -163,6 +163,7 @@ object CarController {
 
     /** Set by the car's main screen: open YouTube / Podcasts as native Android Auto lists. */
     var openPodcasts: (() -> Unit)? = null
+    var openTele: (() -> Unit)? = null
     var openClaude: (() -> Unit)? = null
 
     fun openFromPhone(url: String, desktop: Boolean): Boolean {

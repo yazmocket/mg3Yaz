@@ -29,6 +29,10 @@ object CarMedia {
                     if (PodcastPlayer.isPlaying && c != null) Prefs.setLastMedia(c, "pod")
                     setState(PodcastPlayer.isPlaying, e?.title ?: "", PodcastPlayer.showTitle, e?.image)
                 }
+                IptvPlayer.active -> IptvPlayer.current.let { ch ->
+                    if (IptvPlayer.isPlaying && c != null) Prefs.setLastMedia(c, "tv", ch?.url ?: "")
+                    setState(IptvPlayer.isPlaying, ch?.name ?: "", "Télé · ${ch?.group ?: ""}", ch?.logo)
+                }
                 CarController.ui?.web?.url != null -> CarController.ui?.let { ui -> ui.mediaStatus { playing, title ->
                     if (playing && c != null) Prefs.setLastMedia(c, "web", ui.web.url ?: "")
                     val site = c?.let { Sites.forUrl(it, ui.web.url ?: "") }?.name
@@ -86,14 +90,15 @@ object CarMedia {
                     val ui = CarController.ui
                     when {
                         PodcastPlayer.active -> PodcastPlayer.play()
+                        IptvPlayer.active -> IptvPlayer.play()
                         ui?.web?.url != null -> ui.mediaPlayPause(wantPlaying = true)
                         else -> PodcastPlayer.last(c)?.let { (e, show) -> PodcastPlayer.play(c, e, show) }   // the card's "Reprendre"
                     }
                 }
-                override fun onPause() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
-                override fun onStop() { if (PodcastPlayer.active) PodcastPlayer.pause() else CarController.ui?.mediaPlayPause(wantPlaying = false) }
-                override fun onSkipToNext() { if (PodcastPlayer.active) PodcastPlayer.skip(true) else CarController.ui?.mediaSkip(forward = true) }
-                override fun onSkipToPrevious() { if (PodcastPlayer.active) PodcastPlayer.skip(false) else CarController.ui?.mediaSkip(forward = false) }
+                override fun onPause() { when { PodcastPlayer.active -> PodcastPlayer.pause(); IptvPlayer.active -> IptvPlayer.pause(); else -> CarController.ui?.mediaPlayPause(wantPlaying = false) } }
+                override fun onStop() { when { PodcastPlayer.active -> PodcastPlayer.pause(); IptvPlayer.active -> IptvPlayer.pause(); else -> CarController.ui?.mediaPlayPause(wantPlaying = false) } }
+                override fun onSkipToNext() { when { PodcastPlayer.active -> PodcastPlayer.skip(true); IptvPlayer.active -> IptvPlayer.skip(true); else -> CarController.ui?.mediaSkip(forward = true) } }
+                override fun onSkipToPrevious() { when { PodcastPlayer.active -> PodcastPlayer.skip(false); IptvPlayer.active -> IptvPlayer.skip(false); else -> CarController.ui?.mediaSkip(forward = false) } }
                 override fun onFastForward() { if (PodcastPlayer.active) PodcastPlayer.skip(true) else CarController.ui?.mediaSkip(forward = true) }
                 override fun onRewind() { if (PodcastPlayer.active) PodcastPlayer.skip(false) else CarController.ui?.mediaSkip(forward = false) }
                 // From the media card / mg3Yaz's audio list in Android Auto (works while driving: sound only).
@@ -104,6 +109,12 @@ object CarMedia {
                         val show = Podcasts.subscriptions(c).firstOrNull { it.feed == feed }?.title ?: ""
                         val ep = Podcasts.findEpisode(feed, url) ?: PodcastPlayer.last(c)?.first?.takeIf { it.url == url } ?: return
                         PodcastPlayer.play(c, ep, show); return
+                    }
+                    if (id.startsWith("tv:")) {   // tv:<channel url> — the TV layer if the car screen is open, else sound only
+                        val ch = Iptv.known(c).firstOrNull { it.url == id.removePrefix("tv:") } ?: return
+                        val ui = CarController.ui
+                        if (ui != null) ui.playTv(ch) else IptvPlayer.play(c, ch)
+                        return
                     }
                     var site = Sites.load(c).firstOrNull { it.url == mediaId } ?: return
                     if (Site.baseHost(site.url).contains("youtube")) site = site.copy(url = TizenTube.URL, desktop = false)

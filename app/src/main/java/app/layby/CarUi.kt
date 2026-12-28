@@ -34,6 +34,11 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     private val mirrorHint = TextView(ctx)
     private val deezer = DeezerView(ctx).apply { visibility = GONE }
     private val dash = DashboardView(ctx)
+    /** Télé (IPTV): the channel's picture, 16:9 centred on black (sound only while driving). */
+    private val tv = FrameLayout(ctx).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
+    private val tvPicture = android.view.TextureView(ctx)
+    private val tvHint = TextView(ctx)
+    private var tvOpen = false
 
     private var fsCallback: WebChromeClient.CustomViewCallback? = null
     private var desktop = false
@@ -70,6 +75,10 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         buildMirror()
         addView(mirror, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(deezer, FrameLayout.LayoutParams(MATCH, MATCH))
+        tv.addView(tvPicture, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        tv.addView(tvHint.apply { setTextColor(Color.WHITE); textSize = 20f; gravity = Gravity.CENTER; visibility = GONE },
+            FrameLayout.LayoutParams(MATCH, MATCH))
+        addView(tv, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(dash, FrameLayout.LayoutParams(MATCH, MATCH))
 
         // YouTube opens as on a TV (youtube.com/tv) with TizenTube: no ads, SponsorBlock. Other sites as pages.
@@ -78,6 +87,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         dash.onClaude = { CarController.openClaude?.invoke() }
         dash.onMirror = { showMirror() }
         dash.onDeezer = { showDeezer() }
+        dash.onTele = { CarController.openTele?.invoke() }
+        dash.onZen = { showMirror(ZEN_IPTV) }
         dash.onShowVideo = { if (!isDriving) { onHome = false; refreshLayers() } }
         dash.onPlayPause = { mediaPlayPause(null) }
         dash.onNext = { mediaSkip(forward = true) }
@@ -99,6 +110,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         layoutMirror(mirrorSide)
         if (mirrorOn && !isDriving) mirror.bringToFront()
         deezer.visibility = if (!onHome && deezerOpen && !isDriving) VISIBLE else GONE
+        tv.visibility = if (!onHome && tvOpen && !isDriving) VISIBLE else GONE
+        if (tv.visibility == VISIBLE) { tv.bringToFront(); layoutTv() }
         if (deezer.visibility == VISIBLE) deezer.start() else deezer.stop()
         dash.setDriving(isDriving)
         dash.setStatus(when {
@@ -111,6 +124,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     fun open(url: String, desktopMode: Boolean) {
         hideDeezer()
         hideMirror()
+        closeTv()
         PodcastPlayer.stop() // one sound at a time
         exitFullscreen()
         onHome = false
@@ -187,6 +201,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
 
     fun showDeezer() {
         hideMirror()
+        closeTv()
         web.evaluateJavascript(Js.PAUSE_ALL, null)
         PodcastPlayer.stop()
         exitFullscreen()
@@ -196,6 +211,37 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     }
 
     private fun hideDeezer() { deezerOpen = false; deezer.stop(); deezer.visibility = GONE }
+
+    // ---------- Télé (IPTV) ----------
+
+    /** Plays a channel: the picture at a stop, the sound only while driving (the mosaic stays in front). */
+    fun playTv(ch: Iptv.Channel) {
+        hideDeezer(); hideMirror(); exitFullscreen()
+        web.evaluateJavascript(Js.PAUSE_ALL, null)
+        onHome = false; tvOpen = true
+        IptvPlayer.attach(tvPicture)
+        IptvPlayer.play(context, ch)
+        refreshLayers()
+    }
+
+    private fun closeTv() { if (!tvOpen && !IptvPlayer.active) return; tvOpen = false; IptvPlayer.stop(); tv.visibility = GONE }
+
+    private val tvListener: () -> Unit = {
+        tvHint.text = IptvPlayer.error ?: ""
+        tvHint.visibility = if (IptvPlayer.error != null) VISIBLE else GONE
+    }
+
+    /** 16:9 picture as big as the free area allows, centred. */
+    private fun layoutTv() {
+        val freeW = (width - safeL - safeR).coerceAtLeast(1); val freeH = (height - safeT - safeB).coerceAtLeast(1)
+        val w = minOf(freeW, freeH * 16 / 9); val h = w * 9 / 16
+        val lp = tvPicture.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != w || lp.height != h || lp.leftMargin != safeL) {
+            lp.width = w; lp.height = h; lp.gravity = Gravity.TOP or Gravity.START
+            lp.leftMargin = safeL + (freeW - w) / 2; lp.topMargin = safeT + (freeH - h) / 2
+            tvPicture.layoutParams = lp
+        }
+    }
 
     /** The mosaic (what plays keeps playing). */
     fun showHomeMosaic() {
@@ -225,6 +271,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
 
     /** Back inside a page: leaves full screen, then goes back in its history. False when there's nothing left. */
     fun webBack(): Boolean {
+        if (tvOpen) return false
         if (fullscreen.visibility == VISIBLE) { exitFullscreen(); return true }
         if (!onHome && !deezerOpen && mirror.visibility != VISIBLE && web.canGoBack()) { web.goBack(); return true }
         return false
@@ -297,6 +344,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     fun mediaPlayPause(wantPlaying: Boolean?) {
         when {
             PodcastPlayer.active -> when (wantPlaying) { true -> PodcastPlayer.play(); false -> PodcastPlayer.pause(); null -> PodcastPlayer.playPause() }
+            IptvPlayer.active -> when (wantPlaying) { true -> IptvPlayer.play(); false -> IptvPlayer.pause(); null -> IptvPlayer.playPause() }
             web.url != null && !deezerOpen -> web.evaluateJavascript(when (wantPlaying) { true -> Js.PLAY; false -> Js.PAUSE_ALL; null -> Js.PLAY_PAUSE }, null)
             else -> NowPlaying.controller(context)?.let { c ->
                 val playing = c.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
@@ -309,6 +357,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     fun mediaSkip(forward: Boolean) {
         when {
             PodcastPlayer.active -> PodcastPlayer.skip(forward)
+            IptvPlayer.active -> IptvPlayer.skip(forward)
             web.url != null && !deezerOpen -> web.evaluateJavascript(Js.seekBy(if (forward) 30 else -10), null)
             else -> NowPlaying.controller(context)?.transportControls?.let { if (forward) it.skipToNext() else it.skipToPrevious() }
         }
@@ -333,6 +382,7 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
             if (!isAttachedToWindow) return
             if (dash.visibility == VISIBLE) when {
                 PodcastPlayer.active -> dash.setNowPlaying(PodcastPlayer.current?.title ?: "", PodcastPlayer.isPlaying, video = false)
+                IptvPlayer.active -> dash.setNowPlaying("Télé · ${IptvPlayer.current?.name ?: ""}", IptvPlayer.isPlaying, video = true)
                 web.url != null && !deezerOpen -> mediaStatus { playing, title ->
                     dash.setNowPlaying(webBarTitle.text?.toString()?.ifBlank { null } ?: title, playing, video = true) }
                 else -> {
@@ -477,7 +527,11 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
         onHome = false
         mirror.visibility = VISIBLE
         updateMirrorHint()
+        closeTv()
         if (!Mirror.isRunning) Mirror.start(context.applicationContext, openApp)
+        else if (openApp != null) context.packageManager.getLaunchIntentForPackage(openApp)?.let {
+            runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
         refreshLayers()
     }
 
@@ -493,6 +547,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (mirrorListener !in Mirror.listeners) Mirror.listeners.add(mirrorListener)
+        if (tvListener !in IptvPlayer.listeners) IptvPlayer.listeners.add(tvListener)
+        if (IptvPlayer.active) IptvPlayer.attach(tvPicture)
         dash.start()
         removeCallbacks(nowPoll); post(nowPoll)
         // A link shared from the phone before the app was on the car.
@@ -500,6 +556,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     }
 
     override fun onDetachedFromWindow() {
+        IptvPlayer.listeners.remove(tvListener)
+        IptvPlayer.attach(null)
         Mirror.listeners.remove(mirrorListener)
         context.getSystemService(android.hardware.display.DisplayManager::class.java)?.unregisterDisplayListener(rotation)
         super.onDetachedFromWindow()
@@ -508,6 +566,8 @@ class CarUi(ctx: Context, @Suppress("unused") private val withToolbar: Boolean =
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     companion object {
+        /** Zen IPTV (app.zeniptv.mobile): opened on the phone and shown through the phone's screen tile. */
+        const val ZEN_IPTV = "app.zeniptv.mobile"
         private const val BG = 0xFF0B0D14.toInt()
         private const val WEB_BAR_DP = 52
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

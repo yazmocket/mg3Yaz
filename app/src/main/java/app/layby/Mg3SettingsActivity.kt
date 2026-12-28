@@ -120,6 +120,22 @@ class Mg3SettingsActivity : AppCompatActivity() {
             { searchPodcast() }, u.chevron()))
         list.addView(pc)
 
+        // Télé (IPTV): Yaz's own source, the channels as lists on the car (sound only while driving)
+        list.addView(u.section("Télé (IPTV)"))
+        val tvc = u.card()
+        fun masked(v: String) = if (v.isBlank()) "Non renseigné" else "•".repeat(minOf(v.length, 8))
+        u.addRow(tvc, u.row(u.icon(emoji = "📺"), "Lien M3U", Iptv.m3u(this).ifBlank { "Non renseigné" },
+            { ask("Lien de la liste M3U", Iptv.m3u(this), "https://…/liste.m3u") { Iptv.set(this, "iptv_m3u", it); render() } }, u.chevron()))
+        u.addRow(tvc, u.row(u.icon(emoji = "🛰"), "Xtream : serveur", Iptv.server(this).ifBlank { "Non renseigné" },
+            { ask("Serveur Xtream", Iptv.server(this), "http://serveur:port") { Iptv.set(this, "iptv_xt_server", it); render() } }, u.chevron()))
+        u.addRow(tvc, u.row(u.icon(emoji = "👤"), "Xtream : utilisateur", Iptv.user(this).ifBlank { "Non renseigné" },
+            { ask("Utilisateur Xtream", Iptv.user(this), "") { Iptv.set(this, "iptv_xt_user", it); render() } }, u.chevron()))
+        u.addRow(tvc, u.row(u.icon(emoji = "🔑"), "Xtream : mot de passe", masked(Iptv.pass(this)),
+            { ask("Mot de passe Xtream", "", "") { Iptv.set(this, "iptv_xt_pass", it); render() } }, u.chevron()))
+        u.addRow(tvc, u.row(null, "Les chaînes s'affichent dans la tuile Télé de la voiture",
+            "La même source que dans Zen IPTV. Image à l'arrêt, son seul en roulant."))
+        list.addView(tvc)
+
         // Deezer
         list.addView(u.section("Deezer avec paroles"))
         val dz = u.card()

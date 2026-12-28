@@ -123,6 +123,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
         if (pending != null) Net.main.post { openUrl(pending.first, pending.second) }
         else Net.main.post { resumeLastMedia() }
         CarController.openPodcasts = { screenManager.push(PodcastsScreen(carContext)) }
+        CarController.openTele = { screenManager.push(TeleScreen(carContext)) }
         CarController.openClaude = { screenManager.push(ClaudeScreen(carContext)) }
         carContext.onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { CarController.backInside() }
@@ -134,6 +135,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext) {
                 CarController.speedStateListeners -= refresh
                 CarController.openRequest = null
                 CarController.openPodcasts = null
+                CarController.openTele = null
                 CarController.openClaude = null
             }
         })
@@ -370,6 +372,50 @@ class PodcastsScreen(carContext: CarContext) : Screen(carContext) {
         if (subs.isEmpty() && PodcastPlayer.last(carContext) == null)
             items.setNoItemsMessage("Ajoute tes podcasts sur le téléphone : CockpitYaz → Réglages CockpitYaz → Podcasts")
         return ListTemplate.Builder().setTitle("Podcasts").setHeaderAction(Action.BACK).setSingleList(items.build()).build()
+    }
+}
+
+/** Télé (IPTV): the groups of channels, then the channels. Choosing one plays it (picture at a stop, sound while driving). */
+class TeleScreen(carContext: CarContext, private val group: String? = null) : Screen(carContext) {
+    private var channels: List<Iptv.Channel>? = null
+    private var error: String? = null
+
+    init { load(false) }
+
+    private fun load(refresh: Boolean) {
+        if (!Iptv.configured(carContext)) { channels = emptyList(); return }
+        Net.io.execute {
+            val r = runCatching { Iptv.channels(carContext, refresh) }
+            Net.main.post { channels = r.getOrNull() ?: emptyList(); error = r.exceptionOrNull()?.message; invalidate() }
+        }
+    }
+
+    private fun play(ch: Iptv.Channel) { CarController.run { it.playTv(ch) }; screenManager.popToRoot() }
+
+    override fun onGetTemplate(): Template {
+        val b = ListTemplate.Builder().setTitle(group ?: "Télé").setHeaderAction(Action.BACK)
+        if (group == null) b.setActionStrip(ActionStrip.Builder().addAction(Action.Builder().setTitle("Actualiser")
+            .setOnClickListener { channels = null; invalidate(); load(true) }.build()).build())
+        val list = channels ?: return b.setLoading(true).build()
+        val limit = runCatching { carContext.getCarService(androidx.car.app.constraints.ConstraintManager::class.java)
+            .getContentLimit(androidx.car.app.constraints.ConstraintManager.CONTENT_LIMIT_TYPE_LIST) }.getOrDefault(60)
+        val items = ItemList.Builder()
+        when {
+            !Iptv.configured(carContext) -> items.setNoItemsMessage("Ajoute ta source sur le téléphone : CockpitYaz → Réglages CockpitYaz → Télé")
+            list.isEmpty() -> items.setNoItemsMessage(error ?: "Aucune chaîne")
+            group == null -> {
+                IptvPlayer.last(carContext)?.let { ch -> items.addItem(row("▶ Reprendre : ${ch.name}", ch.group, RowImages.icon(carContext, ch.logo, this)) { play(ch) }) }
+                list.map { it.group }.distinct().take(limit - 1).forEach { g ->
+                    val n = list.count { it.group == g }
+                    items.addItem(Row.Builder().setTitle(g).addText("$n chaîne${if (n > 1) "s" else ""}").setBrowsable(true)
+                        .setOnClickListener { screenManager.push(TeleScreen(carContext, g)) }.build())
+                }
+            }
+            else -> list.filter { it.group == group }.take(limit).forEach { ch ->
+                items.addItem(row(ch.name, if (IptvPlayer.current?.url == ch.url) "▶ En cours" else "", RowImages.icon(carContext, ch.logo, this)) { play(ch) })
+            }
+        }
+        return b.setSingleList(items.build()).build()
     }
 }
 
